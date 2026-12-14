@@ -1,0 +1,165 @@
+{
+  "title": "VMI Purevent",
+  "views": [
+    {
+      "title": "VMI Purevent",
+      "path": "vmi",
+      "icon": "mdi:hvac",
+      "type": "sections",
+      "max_columns": 2,
+      "sections": [
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Pilotage",
+              "heading_style": "title"
+            },
+            {
+              "type": "tile",
+              "entity": "select.enocean___VMI_ID___mode_de_fonctionnement",
+              "name": "Mode de ventilation",
+              "icon": "mdi:fan",
+              "features": [
+                {"type": "select-options", "style": "buttons", "options": ["Eco", "Std", "Confort"]}
+              ]
+            },
+            {
+              "type": "tile",
+              "entity": "select.enocean___VMI_ID___boost",
+              "name": "Commande Boost",
+              "icon": "mdi:fan-plus",
+              "state_content": "boost_remaining",
+              "features": [
+                {"type": "select-options", "options": ["Inactif", "15 min", "30 min", "1 heure", "2 heures", "3 h 20 min"]}
+              ]
+            },
+            {
+              "type": "tile",
+              "entity": "select.enocean___VMI_ID___vacances",
+              "name": "Vacances",
+              "icon": "mdi:palm-tree"
+            },
+            {
+              "type": "tile",
+              "entity": "select.enocean___VMI_ID___temperature_consigne_electrique",
+              "name": "Préchauffage électrique",
+              "icon": "mdi:radiator"
+            },
+            {
+              "type": "tile",
+              "entity": "select.enocean___VMI_ID___temperature_consigne_hydror",
+              "name": "Consigne Hydro’R",
+              "icon": "mdi:thermometer-water"
+            },
+            {
+              "type": "tile",
+              "entity": "number.enocean___VMI_ID___temperature_max_soufflage",
+              "name": "Température max. soufflage",
+              "icon": "mdi:thermometer-high"
+            },
+            {
+              "type": "tile",
+              "entity": "button.enocean___VMI_ID___refresh_data",
+              "name": "Actualiser les données",
+              "icon": "mdi:refresh"
+            }
+          ]
+        },
+        {
+          "type": "grid",
+          "cards": [
+            {
+              "type": "heading",
+              "heading": "Air et mesures",
+              "heading_style": "title"
+            },
+            {
+              "type": "markdown",
+              "content": "**Dernier relevé encore en Boost.** L’état du caisson et le débit s’actualiseront à la prochaine transmission.",
+              "visibility": [
+                {"condition": "state", "entity": "select.enocean___VMI_ID___boost", "state": "Inactif"},
+                {"condition": "state", "entity": "sensor.enocean___VMI_ID___etat_systeme", "state": "Mode Boost"}
+              ],
+              "grid_options": {"columns": "full", "rows": "auto"}
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.enocean___VMI_ID___etat_systeme",
+              "name": "État du caisson"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.enocean___VMI_ID___debit_air_sortant",
+              "name": "Débit d’air",
+              "icon": "mdi:weather-windy"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.enocean___VMI_ID___saison",
+              "name": "Saison",
+              "icon": "mdi:weather-partly-snowy-rainy"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.enocean___VMI_ID___temperature_exterieure",
+              "name": "Température extérieure"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.enocean___VMI_ID___temperature_0",
+              "name": "Sortie résistances"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.enocean___VMI_ID___temperature_2",
+              "name": "Sortie boucle d’eau"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.enocean___VMI_ID___puissance_chauffage",
+              "name": "Modulation de chauffe (%)",
+              "icon": "mdi:radiator"
+            },
+            {
+              "type": "custom:purevent-filter-autonomy",
+              "entity": "sensor.enocean___VMI_ID___indice_encrassement_filtre",
+              "maintenance_weeks": "sensor.enocean___VMI_ID___nombre_de_semaine_depuis_derniere_maintenant",
+              "replacement_days": 365
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.enocean___ASSISTANT_ID___temperature",
+              "name": "Température intérieure"
+            },
+            {
+              "type": "tile",
+              "entity": "sensor.enocean___ASSISTANT_ID___humidite",
+              "name": "Humidité intérieure"
+            },
+            {
+              "type": "history-graph",
+              "title": "Températures · 24 h",
+              "hours_to_show": 24,
+              "entities": [
+                "sensor.enocean___VMI_ID___temperature_exterieure",
+                "sensor.enocean___VMI_ID___temperature_0",
+                "sensor.enocean___VMI_ID___temperature_2",
+                "sensor.enocean___ASSISTANT_ID___temperature"
+              ]
+            },
+            {
+              "type": "history-graph",
+              "title": "Débit · 24 h",
+              "hours_to_show": 24,
+              "entities": [
+                "sensor.enocean___VMI_ID___debit_air_sortant"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

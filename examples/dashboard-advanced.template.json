@@ -1,0 +1,673 @@
+{
+  "title": "VMI Purevent",
+  "path": "vmi",
+  "icon": "mdi:hvac",
+  "type": "sections",
+  "max_columns": 2,
+  "sections": [
+    {
+      "type": "grid",
+      "cards": [
+        {
+          "type": "heading",
+          "heading": "VMI Purevent",
+          "heading_style": "title",
+          "icon": "mdi:hvac"
+        },
+        {
+          "type": "vertical-stack",
+          "cards": [
+            {
+              "type": "tile",
+              "entity": "select.enocean___VMI_ID___mode_de_fonctionnement",
+              "name": "VMI Purevent",
+              "icon": "mdi:fan",
+              "color": "blue",
+              "state_content": [
+                "state",
+                "last-changed"
+              ]
+            },
+            {
+              "type": "grid",
+              "columns": 3,
+              "square": false,
+              "cards": [
+                {
+                  "type": "conditional",
+                  "conditions": [
+                    {
+                      "condition": "state",
+                      "entity": "select.enocean___VMI_ID___mode_de_fonctionnement",
+                      "state": "Eco"
+                    }
+                  ],
+                  "card": {
+                    "type": "tile",
+                    "entity": "select.enocean___VMI_ID___mode_de_fonctionnement",
+                    "name": "Eco",
+                    "icon": "mdi:leaf",
+                    "color": "green",
+                    "hide_state": true,
+                    "vertical": true,
+                    "tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "select.select_option",
+                      "target": {
+                        "entity_id": "select.enocean___VMI_ID___mode_de_fonctionnement"
+                      },
+                      "data": {
+                        "option": "Eco"
+                      }
+                    },
+                    "icon_tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "select.select_option",
+                      "target": {
+                        "entity_id": "select.enocean___VMI_ID___mode_de_fonctionnement"
+                      },
+                      "data": {
+                        "option": "Eco"
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "conditional",
+                  "conditions": [
+                    {
+                      "condition": "state",
+                      "entity": "select.enocean___VMI_ID___mode_de_fonctionnement",
+                      "state_not": "Eco"
+                    }
+                  ],
+                  "card": {
+                    "type": "tile",
+                    "entity": "select.enocean___VMI_ID___mode_de_fonctionnement",
+                    "name": "Eco",
+                    "icon": "mdi:leaf",
+                    "color": "disabled",
+                    "hide_state": true,
+                    "vertical": true,
+                    "tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "select.select_option",
+                      "target": {
+                        "entity_id": "select.enocean___VMI_ID___mode_de_fonctionnement"
+                      },
+                      "data": {
+                        "option": "Eco"
+                      }
+                    },
+                    "icon_tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "select.select_option",
+                      "target": {
+                        "entity_id": "select.enocean___VMI_ID___mode_de_fonctionnement"
+                      },
+                      "data": {
+                        "option": "Eco"
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "conditional",
+                  "conditions": [
+                    {
+                      "condition": "state",
+                      "entity": "select.enocean___VMI_ID___mode_de_fonctionnement",
+                      "state": "Std"
+                    }
+                  ],
+                  "card": {
+                    "type": "tile",
+                    "entity": "select.enocean___VMI_ID___mode_de_fonctionnement",
+                    "name": "Standard",
+                    "icon": "mdi:fan",
+                    "color": "blue",
+                    "hide_state": true,
+                    "vertical": true,
+                    "tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "select.select_option",
+                      "target": {
+                        "entity_id": "select.enocean___VMI_ID___mode_de_fonctionnement"
+                      },
+                      "data": {
+                        "option": "Std"
+                      }
+                    },
+                    "icon_tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "select.select_option",
+                      "target": {
+                        "entity_id": "select.enocean___VMI_ID___mode_de_fonctionnement"
+                      },
+                      "data": {
+                        "option": "Std"
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "conditional",
+                  "conditions": [
+                    {
+                      "condition": "state",
+                      "entity": "select.enocean___VMI_ID___mode_de_fonctionnement",
+                      "state_not": "Std"
+                    }
+                  ],
+                  "card": {
+                    "type": "tile",
+                    "entity": "select.enocean___VMI_ID___mode_de_fonctionnement",
+                    "name": "Standard",
+                    "icon": "mdi:fan",
+                    "color": "disabled",
+                    "hide_state": true,
+                    "vertical": true,
+                    "tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "select.select_option",
+                      "target": {
+                        "entity_id": "select.enocean___VMI_ID___mode_de_fonctionnement"
+                      },
+                      "data": {
+                        "option": "Std"
+                      }
+                    },
+                    "icon_tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "select.select_option",
+                      "target": {
+                        "entity_id": "select.enocean___VMI_ID___mode_de_fonctionnement"
+                      },
+                      "data": {
+                        "option": "Std"
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "conditional",
+                  "conditions": [
+                    {
+                      "condition": "state",
+                      "entity": "select.enocean___VMI_ID___mode_de_fonctionnement",
+                      "state": "Confort"
+                    }
+                  ],
+                  "card": {
+                    "type": "tile",
+                    "entity": "select.enocean___VMI_ID___mode_de_fonctionnement",
+                    "name": "Confort",
+                    "icon": "mdi:fan-chevron-up",
+                    "color": "deep-orange",
+                    "hide_state": true,
+                    "vertical": true,
+                    "tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "select.select_option",
+                      "target": {
+                        "entity_id": "select.enocean___VMI_ID___mode_de_fonctionnement"
+                      },
+                      "data": {
+                        "option": "Confort"
+                      }
+                    },
+                    "icon_tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "select.select_option",
+                      "target": {
+                        "entity_id": "select.enocean___VMI_ID___mode_de_fonctionnement"
+                      },
+                      "data": {
+                        "option": "Confort"
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "conditional",
+                  "conditions": [
+                    {
+                      "condition": "state",
+                      "entity": "select.enocean___VMI_ID___mode_de_fonctionnement",
+                      "state_not": "Confort"
+                    }
+                  ],
+                  "card": {
+                    "type": "tile",
+                    "entity": "select.enocean___VMI_ID___mode_de_fonctionnement",
+                    "name": "Confort",
+                    "icon": "mdi:fan-chevron-up",
+                    "color": "disabled",
+                    "hide_state": true,
+                    "vertical": true,
+                    "tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "select.select_option",
+                      "target": {
+                        "entity_id": "select.enocean___VMI_ID___mode_de_fonctionnement"
+                      },
+                      "data": {
+                        "option": "Confort"
+                      }
+                    },
+                    "icon_tap_action": {
+                      "action": "perform-action",
+                      "perform_action": "select.select_option",
+                      "target": {
+                        "entity_id": "select.enocean___VMI_ID___mode_de_fonctionnement"
+                      },
+                      "data": {
+                        "option": "Confort"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "glance",
+              "show_name": true,
+              "columns": 3,
+              "entities": [
+                {
+                  "entity": "sensor.vmi_vue_etat",
+                  "name": "État",
+                  "icon": "mdi:state-machine"
+                },
+                {
+                  "entity": "sensor.vmi_vue_debit",
+                  "name": "Débit",
+                  "icon": "mdi:weather-windy"
+                },
+                {
+                  "entity": "sensor.vmi_vue_vitesse",
+                  "name": "Vitesse",
+                  "icon": "mdi:speedometer"
+                },
+                {
+                  "entity": "sensor.enocean___VMI_ID___temperature_exterieure",
+                  "name": "Extérieur",
+                  "icon": "mdi:thermometer"
+                },
+                {
+                  "entity": "sensor.enocean___VMI_ID___temperature_2",
+                  "name": "Sortie boucle d’eau",
+                  "icon": "mdi:thermometer"
+                },
+                {
+                  "entity": "sensor.enocean___VMI_ID___temperature_0",
+                  "name": "Sortie résistances",
+                  "icon": "mdi:thermometer"
+                }
+              ]
+            },
+            {
+              "type": "grid",
+              "columns": 2,
+              "square": false,
+              "cards": [
+                {
+                  "type": "custom:mushroom-template-card",
+                  "entity": "timer.vmi_boost_30_minutes",
+                  "primary": "Boost",
+                  "secondary": "{% set t = 'timer.vmi_boost_30_minutes' %}{% set boost = states('select.enocean___VMI_ID___boost') %}{% set mode = states('sensor.enocean___VMI_ID___etat_systeme') %}{% if boost == 'Inactif' and mode == 'Mode Boost' %}Commande inactive · caisson en Boost{% elif boost == 'Inactif' %}Inactif{% elif boost in ['unknown', 'unavailable'] %}{{ 'Caisson en Boost · commande indisponible' if mode == 'Mode Boost' else 'Indisponible' }}{% elif is_state(t, 'active') and state_attr(t, 'finishes_at') %}{% set minutes = (((as_timestamp(state_attr(t, 'finishes_at')) - as_timestamp(now())) / 60) | round(0, 'ceil') | int) %}Actif · {{ [minutes, 0] | max }} min (timer HA){% elif boost == 'Actif (temps restant inconnu)' %}Actif · durée inconnue{% else %}{{ boost }} (caisson){% endif %}",
+                  "icon": "mdi:fan-plus",
+                  "icon_color": "{% set boost = states('select.enocean___VMI_ID___boost') %}{{ 'deep-orange' if is_state('sensor.enocean___VMI_ID___etat_systeme', 'Mode Boost') or boost not in ['Inactif', 'unknown', 'unavailable'] else 'grey' }}",
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.vmi_basculer_boost_30_minutes"
+                  },
+                  "hold_action": {
+                    "action": "more-info",
+                    "entity": "select.enocean___VMI_ID___boost"
+                  }
+                },
+                {
+                  "type": "tile",
+                  "entity": "switch.enocean___VMI_ID___surventilation",
+                  "name": "Surventilation",
+                  "color": "cyan",
+                  "tap_action": {
+                    "action": "toggle"
+                  },
+                  "icon": "mdi:fan-chevron-up",
+                  "icon_tap_action": {
+                    "action": "toggle"
+                  },
+                  "hold_action": {
+                    "action": "more-info"
+                  }
+                },
+                {
+                  "type": "tile",
+                  "entity": "number.vmi_vue_vacances",
+                  "name": "Vacances",
+                  "icon": "mdi:palm-tree",
+                  "color": "green",
+                  "features_position": "bottom",
+                  "features": [
+                    {
+                      "type": "numeric-input",
+                      "style": "buttons"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "grid",
+              "columns": 2,
+              "square": false,
+              "cards": [
+                {
+                  "type": "glance",
+                  "title": "Assistant · intérieur",
+                  "columns": 2,
+                  "entities": [
+                    {
+                      "entity": "sensor.enocean___ASSISTANT_ID___temperature",
+                      "name": "Température",
+                      "icon": "mdi:thermometer"
+                    },
+                    {
+                      "entity": "sensor.enocean___ASSISTANT_ID___humidite",
+                      "name": "Humidité",
+                      "icon": "mdi:water-percent"
+                    }
+                  ]
+                },
+                {
+                  "type": "vertical-stack",
+                  "cards": [
+                    {
+                      "type": "markdown",
+                      "content": "**Autonomie du filtre**  \n{% set jours = states('sensor.vmi_vue_autonomie_filtre') %}\n{{ jours ~ ' jours' if is_number(jours) else 'Indisponible' }}",
+                      "card_mod": {
+                        "style": "ha-card { text-align: center; border-bottom: 0; border-radius: var(--ha-card-border-radius, 12px) var(--ha-card-border-radius, 12px) 0 0; }"
+                      }
+                    },
+                    {
+                      "type": "gauge",
+                      "entity": "sensor.vmi_vue_filtre_restant",
+                      "name": "Filtre restant",
+                      "min": 0,
+                      "max": 100,
+                      "needle": true,
+                      "severity": {
+                        "red": 0,
+                        "yellow": 15,
+                        "green": 40
+                      },
+                      "card_mod": {
+                        "style": "ha-card { border-top: 0; border-radius: 0 0 var(--ha-card-border-radius, 12px) var(--ha-card-border-radius, 12px); margin-top: -8px; }"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "button",
+          "name": "Tous les réglages et diagnostics VMI",
+          "icon": "mdi:format-list-bulleted",
+          "icon_height": "24px",
+          "tap_action": {
+            "action": "none"
+          }
+        }
+      ],
+      "background": {
+        "color": "blue",
+        "opacity": 14
+      }
+    },
+    {
+      "type": "grid",
+      "cards": [
+        {
+          "type": "heading",
+          "heading": "Graphiques",
+          "heading_style": "title",
+          "icon": "mdi:chart-line"
+        },
+        {
+          "type": "vertical-stack",
+          "cards": [
+            {
+              "type": "custom:apexcharts-card",
+              "graph_span": "24h",
+              "header": {
+                "show": true,
+                "show_states": true,
+                "colorize_states": true,
+                "title": "Débit & températures · 24 h"
+              },
+              "apex_config": {
+                "chart": {
+                  "height": 250
+                },
+                "legend": {
+                  "show": false
+                }
+              },
+              "yaxis": [
+                {
+                  "id": "temp",
+                  "decimals": 0,
+                  "align_to": 5,
+                  "apex_config": {
+                    "title": {
+                      "text": "Température (°C)",
+                      "style": {
+                        "color": "#ffb74d",
+                        "fontSize": "11px",
+                        "fontWeight": 500
+                      }
+                    },
+                    "stepSize": 5
+                  }
+                },
+                {
+                  "id": "debit",
+                  "decimals": 0,
+                  "min": 0,
+                  "opposite": true,
+                  "apex_config": {
+                    "title": {
+                      "text": "Débit (m³/h)",
+                      "style": {
+                        "color": "#4fc3f7",
+                        "fontSize": "11px",
+                        "fontWeight": 500
+                      }
+                    },
+                    "stepSize": 50
+                  },
+                  "align_to": 50
+                }
+              ],
+              "series": [
+                {
+                  "entity": "sensor.enocean___VMI_ID___temperature_exterieure",
+                  "name": "Extérieur",
+                  "color": "#ff9800",
+                  "type": "area",
+                  "curve": "smooth",
+                  "stroke_width": 2,
+                  "yaxis_id": "temp",
+                  "extend_to": "now"
+                },
+                {
+                  "entity": "sensor.enocean___ASSISTANT_ID___temperature",
+                  "name": "Intérieur",
+                  "color": "#4caf50",
+                  "type": "line",
+                  "curve": "smooth",
+                  "stroke_width": 2,
+                  "yaxis_id": "temp",
+                  "extend_to": "now"
+                },
+                {
+                  "entity": "sensor.enocean___VMI_ID___temperature_2",
+                  "name": "Sortie boucle d’eau",
+                  "color": "#ab47bc",
+                  "type": "line",
+                  "curve": "smooth",
+                  "stroke_width": 2,
+                  "yaxis_id": "temp",
+                  "extend_to": "now"
+                },
+                {
+                  "entity": "sensor.enocean___VMI_ID___temperature_0",
+                  "name": "Sortie résistances",
+                  "color": "#ef5350",
+                  "type": "line",
+                  "curve": "smooth",
+                  "stroke_width": 2,
+                  "yaxis_id": "temp",
+                  "extend_to": "now"
+                },
+                {
+                  "entity": "sensor.enocean___VMI_ID___debit_air_sortant",
+                  "name": "Débit",
+                  "color": "#4fc3f7",
+                  "type": "line",
+                  "curve": "smooth",
+                  "stroke_width": 2,
+                  "yaxis_id": "debit",
+                  "extend_to": "now"
+                }
+              ]
+            },
+            {
+              "type": "custom:apexcharts-card",
+              "graph_span": "7d",
+              "header": {
+                "show": true,
+                "show_states": true,
+                "colorize_states": true,
+                "title": "Résistance · puissance estimée (7 j)"
+              },
+              "apex_config": {
+                "chart": {
+                  "height": 250
+                },
+                "legend": {
+                  "show": false
+                },
+                "fill": {
+                  "gradient": {
+                    "opacityFrom": 0.45,
+                    "opacityTo": 0.05,
+                    "shadeIntensity": 1
+                  },
+                  "type": "gradient"
+                }
+              },
+              "yaxis": [
+                {
+                  "min": 0,
+                  "decimals": 0,
+                  "apex_config": {
+                    "title": {
+                      "text": "Puissance (W)",
+                      "style": {
+                        "color": "#ffb74d",
+                        "fontSize": "11px",
+                        "fontWeight": 500
+                      }
+                    }
+                  }
+                }
+              ],
+              "series": [
+                {
+                  "entity": "sensor.enocean___VMI_ID___puissance_chauffage",
+                  "name": "Résistance VMI estimée",
+                  "color": "#ff7043",
+                  "type": "area",
+                  "curve": "stepline",
+                  "stroke_width": 2,
+                  "extend_to": "now",
+                  "float_precision": 0,
+                  "transform": "return x === null ? null : Number(x) * 18;",
+                  "unit": "W",
+                  "show": {
+                    "in_header": false
+                  }
+                },
+                {
+                  "entity": "sensor.vmi_resistance_puissance_estimee",
+                  "name": "Puissance instantanée estimée",
+                  "unit": "W",
+                  "float_precision": 0,
+                  "show": {
+                    "in_chart": false,
+                    "in_header": "raw"
+                  },
+                  "color": "#ff7043"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "background": {
+        "color": "purple",
+        "opacity": 12
+      }
+    }
+  ],
+  "background": "linear-gradient(160deg, #081226 0%, #1b1740 45%, #3b1736 100%) fixed",
+  "badges": [
+    {
+      "color": "green",
+      "entity": "sensor.vmi_vue_etat",
+      "name": "État VMI",
+      "show_name": true,
+      "show_state": true,
+      "type": "entity"
+    },
+    {
+      "type": "entity",
+      "show_name": true,
+      "show_state": true,
+      "show_icon": true,
+      "color": "light-blue",
+      "entity": "sensor.vmi_vue_debit",
+      "name": "Débit",
+      "icon": "mdi:air-filter"
+    },
+    {
+      "color": "amber",
+      "entity": "sensor.enocean___VMI_ID___temperature_exterieure",
+      "name": "Extérieur",
+      "show_name": true,
+      "show_state": true,
+      "type": "entity"
+    },
+    {
+      "color": "amber",
+      "entity": "sensor.vmi_resistance_puissance_estimee",
+      "name": "Résistance estimée",
+      "show_name": true,
+      "show_state": true,
+      "type": "entity"
+    },
+    {
+      "color": "teal",
+      "entity": "sensor.vmi_vue_filtre_restant",
+      "name": "Filtre",
+      "show_name": true,
+      "show_state": true,
+      "type": "entity"
+    }
+  ]
+}

@@ -1,0 +1,1090 @@
+"""Offline regression tests for the actual Purevent field and entity methods.
+
+HA-independent methods are loaded from their source AST to avoid importing the
+entire Home Assistant runtime. These are unit tests, not lifecycle/USB tests.
+"""
+
+import ast
+import asyncio
+from collections.abc import Mapping
+from contextlib import suppress
+from errno import ENODEV, ENOENT, ENXIO
+import importlib.util
+import json
+import os
+from pathlib import Path
+from types import MethodType, SimpleNamespace
+import unittest
+from unittest.mock import AsyncMock, Mock, patch
+
+import yaml
+from enocean.communicators import SerialCommunicator
+from enocean.protocol.constants import PACKET
+from enocean.protocol.packet import MSCPacket, RadioPacket
+from serial import Serial
+
+ROOT = Path(__file__).resolve().parents[1]
+COMPONENT = ROOT / "custom_components/enocean"
+
+
+def load_file(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+pv = load_file("purevent_fields_under_test", COMPONENT / "purevent.py")
+diag = load_file("purevent_diagnostic_state_under_test", COMPONENT / "diagnostic_state.py")
+dashboard = load_file("purevent_dashboard_under_test", ROOT / "tools/render_dashboard.py")
+
+
+def load_function(filename, name, class_name=None, **context):
+    tree = ast.parse((COMPONENT / filename).read_text())
+    scope = tree.body
+    if class_name:
+        scope = next(n for n in scope if isinstance(n, ast.ClassDef) and n.name == class_name).body
+    function = next(
+        n for n in scope
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name
+    )
+    function.decorator_list = []
+    module = ast.Module(body=[ast.ImportFrom(module="__future__", names=[ast.alias(name="annotations")], level=0), function], type_ignores=[])
+    ast.fix_missing_locations(module)
+    namespace = dict(context)
+    exec(compile(module, filename, "exec"), namespace)
+    return namespace[name]
+
+
+def load_handler(filename, name, class_name, **context):
+    purevent_globals = {key: value for key, value in vars(pv).items()
+                       if not key.startswith("__")}
+    return load_function(filename, name, class_name, **(purevent_globals | context))
+
+
+def parse_msc(payload):
+    packet = RadioPacket(
+        PACKET.RADIO_ERP1,
+        data=list(bytes.fromhex(payload + " AABBCCDD80")),
+        optional=[3, 17, 34, 51, 68, 35, 0],
+    )
+    packet.parse_eep(rorg_func=1, rorg_type=0, command=packet.cmd)
+    return packet
+
+
+class DashboardInstallationTests(unittest.TestCase):
+    build = staticmethod(load_function(
+        "dashboard.py", "build_dashboard",
+        DASHBOARD_TITLE="VMI Purevent", BOOST_PRESETS=pv.BOOST_PRESETS,
+        VENTILATION_MODES=pv.VENTILATION_MODES,
+    ))
+
+    def test_registered_controls_and_read_only_experimental_states(self):
+        caisson = {
+            "mf": "select.ventilation_renommee",
+            "boos": "select.boost",
+            "etats": "sensor.unit_status",
+            "surv": "switch.surventilation",
+            "debf": "switch.debit_fixe",
+            "tempcsolar": "select.consigne_solaire",
+            "pos0": "select.position_sonde",
+            "pchauff": "sensor.modulation",
+            "refresh_data": "button.actualiser",
+        }
+        for enabled in (False, True):
+            with self.subTest(experimental=enabled):
+                configuration = self.build(caisson, {}, experimental=enabled, french=True)
+                cards = {
+                    card["entity"]: card
+                    for view in configuration["views"]
+                    for section in view["sections"]
+                    for card in section["cards"] if card["type"] == "tile"
+                }
+                mode = cards[caisson["mf"]]["features"][0]
+                self.assertEqual(mode["style"], "buttons")
+                self.assertEqual(mode["options"], ["Eco", "Std", "Confort"])
+                options = cards[caisson["boos"]]["features"][0]["options"]
+                self.assertEqual(options, ["Inactif", "15 min", "30 min", "1 heure", "2 heures", "3 h 20 min"])
+                self.assertEqual(cards[caisson["boos"]]["state_content"], "boost_remaining")
+                notice, = (
+                    card for group in configuration["views"][0]["sections"]
+                    for card in group["cards"] if card["type"] == "markdown"
+                )
+                self.assertEqual(notice["visibility"], [
+                    {"condition": "state", "entity": caisson["boos"], "state": "Inactif"},
+                    {"condition": "state", "entity": caisson["etats"], "state": "Mode Boost"},
+                ])
+                for field in ("surv", "debf"):
+                    self.assertEqual("features" in cards[caisson[field]], enabled)
+                    self.assertEqual(cards[caisson[field]]["icon_tap_action"]["action"], "more-info")
+                self.assertNotIn(caisson["tempcsolar"], cards)
+                self.assertNotIn(caisson["pos0"], cards)
+                self.assertEqual(cards[caisson["pchauff"]]["name"], "Modulation")
+                self.assertEqual(cards[caisson["refresh_data"]]["tap_action"]["perform_action"], "button.press")
+                graph, = [
+                    card for group in configuration["views"][0]["sections"]
+                    for card in group["cards"] if card["type"] == "history-graph"
+                ]
+                self.assertEqual(graph["hours_to_show"], 168)
+                self.assertEqual(graph["entities"][0]["entity"], caisson["pchauff"])
+
+    def test_optional_assistant_and_missing_measurements(self):
+        dashboard_config = self.build(
+            {"debas": "sensor.airflow", "tempext": "sensor.outside",
+             "temp0": "sensor.probe_zero", "temp1": "sensor.missing_probe"},
+            {"temp": "sensor.indoor"},
+            experimental=False, french=False, measured_probes=("temp0",),
+            estimated_power="sensor.heating_estimate",
+        )
+        graphs = [
+            card for view in dashboard_config["views"]
+            for section in view["sections"] for card in section["cards"]
+            if card["type"] in {"custom:purevent-history-chart", "history-graph"}
+        ]
+        self.assertEqual([x["entity"] for x in graphs[0]["entities"]],
+                         ["sensor.outside", "sensor.indoor", "sensor.probe_zero", "sensor.airflow"])
+        self.assertEqual([graph["hours_to_show"] for graph in graphs], [24, 168])
+        self.assertEqual(graphs[0]["type"], "custom:purevent-history-chart")
+        self.assertEqual([x["axis"] for x in graphs[0]["entities"]],
+                         ["temperature", "temperature", "temperature", "airflow"])
+        self.assertEqual([x["entity"] for x in graphs[0]["entities"] if x.get("area")], ["sensor.outside"])
+        self.assertEqual(graphs[1]["title"], "Estimated heating power · 7 days")
+        self.assertEqual(graphs[1]["entities"][0]["entity"], "sensor.heating_estimate")
+        self.assertNotIn("mdi:water-percent", json.dumps(dashboard_config))
+
+    def test_dashboard_uses_reported_probe_positions_and_reuses_outdoor_reading(self):
+        caisson = {
+            "tempext": "sensor.outside",
+            **{f"{kind}{slot}": f"sensor.{kind}_{slot}"
+               for slot in range(3) for kind in ("temp", "hum")},
+        }
+        positions = {
+            0: "En sortie de la boucle d'eau",
+            1: "Sortie des resistances",
+            2: "Au niveau de l'entree d'air",
+        }
+        for outdoor_measured in (False, True):
+            with self.subTest(outdoor_measured=outdoor_measured):
+                configuration = self.build(
+                    caisson, {"temp": "sensor.indoor"},
+                    experimental=False, french=True,
+                    measured_probes=("temp0", "temp1", "temp2"),
+                    probe_positions=positions, outdoor_measured=outdoor_measured,
+                )
+                cards = [
+                    card for view in configuration["views"]
+                    for section in view["sections"] for card in section["cards"]
+                ]
+                graph, = (c for c in cards if c["type"] == "custom:purevent-history-chart")
+                series = {e["entity"]: (e["name"], e["color"]) for e in graph["entities"]}
+                self.assertEqual(series["sensor.outside"], ("Extérieur", "#27824a"))
+                self.assertEqual(series["sensor.indoor"], ("Intérieur", "#cf701b"))
+                self.assertEqual(series["sensor.temp_0"], ("Sortie boucle d'eau", "#2f6de1"))
+                self.assertEqual(series["sensor.temp_1"], ("Sortie résistance", "#d43e45"))
+                self.assertEqual("sensor.temp_2" in series, not outdoor_measured)
+                tiles = {c["entity"]: c["name"] for c in cards if c["type"] == "tile"}
+                self.assertEqual(tiles["sensor.hum_0"], "Sortie boucle d'eau")
+                self.assertEqual(tiles["sensor.hum_1"], "Sortie résistance")
+                self.assertEqual("sensor.hum_2" in tiles, not outdoor_measured)
+
+    def test_filter_autonomy_uses_the_same_telemetry_and_interval_in_both_views(self):
+        config = self.build(
+            {"iefil": "sensor.filter_index", "nbsdmaint": "sensor.filter_weeks"}, {},
+            experimental=False, french=True, filter_replacement_days=180,
+        )
+        cards = {
+            view["path"]: card
+            for view in config["views"] for section in view["sections"] for card in section["cards"]
+            if card["type"] == "custom:purevent-filter-autonomy"
+        }
+        self.assertEqual(set(cards), {"pilotage", "entretien"})
+        self.assertTrue(cards["pilotage"]["compact"])
+        self.assertFalse(cards["entretien"]["compact"])
+        for card in cards.values():
+            self.assertEqual(card["entity"], "sensor.filter_index")
+            self.assertEqual(card["maintenance_weeks"], "sensor.filter_weeks")
+            self.assertEqual(card["replacement_days"], 180)
+
+    def test_maintenance_formats_the_registered_operating_days_sensor(self):
+        config = self.build({"dfonc": "sensor.operating_days"}, {}, experimental=False, french=True)
+        view, = config["views"]
+        self.assertEqual(view["path"], "entretien")
+        card, = (c for c in view["sections"][0]["cards"] if c["type"] != "heading")
+        self.assertEqual(card["type"], "custom:purevent-service-age")
+        self.assertEqual(card["entity"], "sensor.operating_days")
+
+    def test_registry_preserves_renamed_ids_and_ignores_disabled_entities(self):
+        device = SimpleNamespace(id="unit", identifiers={("enocean", "aa_bb_cc_dd")}, disabled_by=None)
+        entities = [
+            SimpleNamespace(device_id=device.id, platform="enocean", unique_id=f"aa_bb_cc_dd-{field}",
+                            entity_id=entity_id, domain=entity_id.partition(".")[0], disabled_by=disabled_by)
+            for field, entity_id, disabled_by in (
+                ("mf", "select.mode", "user"),
+                ("etats", "sensor.status", None),
+                ("surv_channel_30", "switch.changed_name", None),
+                ("iefil", "sensor.filter", "user"),
+            )
+        ]
+        resolve = load_function(
+            "dashboard_panel.py", "_dashboard_devices", DOMAIN="enocean",
+            dr=SimpleNamespace(async_get=Mock(return_value=SimpleNamespace(async_get=Mock(return_value=device)))),
+            er=SimpleNamespace(async_get=Mock(), async_entries_for_config_entry=Mock(return_value=entities)),
+        )
+        caissons, assistants = resolve(object(), "entry")
+        self.assertEqual(caissons["unit"][1], {"etats": "sensor.status", "surv": "switch.changed_name"})
+        self.assertEqual(assistants, {})
+
+
+class SeasonTests(unittest.TestCase):
+    def test_numeric_codes_independent_of_labels(self):
+        for code in (0, 1, 2):
+            with self.subTest(code=code):
+                self.assertEqual(pv.season_code({"SAIS": {"raw_value": code, "value": "Libellé traduit"}}), code)
+
+    def test_invalid_missing_and_out_of_range(self):
+        for value in (None, True, 1.0, "1", -1, 3, 255):
+            self.assertIsNone(pv.season_code({"SAIS": {"raw_value": value}}))
+        self.assertIsNone(pv.season_code({}))
+        self.assertIsNone(pv.season_code({"SAIS": {"raw_value": 1, "out_of_range": True}}))
+
+    def test_actual_sensor_handler_sets_and_clears_code(self):
+        update = load_handler("sensor.py", "value_changed", "DynamicEnOceanSensor")
+        sensor = SimpleNamespace(_rorg=pv.PUREVENT_RORG, _data_field="SAIS", _fields=None, _value_template=None, schedule_update_ha_state=Mock())
+        sensor._get_parsed_value = lambda packet, field: pv.raw_field(packet.parsed, field)
+        update(sensor, SimpleNamespace(data=[0xD1, 0x07], parsed={"SAIS": {"raw_value": 1}}))
+        self.assertEqual(sensor._attr_extra_state_attributes["code_saison"], 1)
+        update(sensor, SimpleNamespace(data=[0xD1, 0x07], parsed={"SAIS": {"raw_value": 255, "out_of_range": True}}))
+        self.assertIsNone(sensor._attr_extra_state_attributes["code_saison"])
+
+    def test_packet_without_season_keeps_previous_code(self):
+        update = load_handler("sensor.py", "value_changed", "DynamicEnOceanSensor")
+        sensor = SimpleNamespace(_rorg=pv.PUREVENT_RORG, _data_field="SAIS", _fields=None, _value_template=None, _attr_extra_state_attributes={"code_saison": 2}, schedule_update_ha_state=Mock())
+        sensor._get_parsed_value = lambda packet, field: pv.raw_field(packet.parsed, field)
+        update(sensor, SimpleNamespace(data=[0xD1, 0x07], parsed={"TEMP": 20}))
+        self.assertEqual(sensor._attr_extra_state_attributes["code_saison"], 2)
+        sensor.schedule_update_ha_state.assert_not_called()
+
+
+class SwitchTests(unittest.TestCase):
+    def test_actual_handler_accepts_msc_without_vld_channel(self):
+        update = load_handler("switch.py", "value_changed", "DynamicEnOceanSwitch")
+        for field in ("SURV", "DEBF"):
+            switch = SimpleNamespace(_rorg=pv.PUREVENT_RORG, _data_field=field, schedule_update_ha_state=Mock())
+            update(switch, SimpleNamespace(data=[0xD1, 0x07], parsed={field: {"raw_value": 1, "value": "Actif"}}))
+            self.assertTrue(switch._attr_is_on)
+            update(switch, SimpleNamespace(data=[0xD1, 0x07], parsed={field: {"raw_value": 0, "value": "Inactif"}}))
+            self.assertFalse(switch._attr_is_on)
+            update(switch, SimpleNamespace(data=[0xD1, 0x07], parsed={field: {"raw_value": 255}}))
+            self.assertFalse(switch._attr_is_on)
+
+    def test_synchronous_commands_never_emit_vld_for_msc(self):
+        for method in ("turn_on", "turn_off"):
+            command = load_handler(
+                "switch.py", method, "DynamicEnOceanSwitch", HomeAssistantError=RuntimeError
+            )
+            switch = SimpleNamespace(_rorg=pv.PUREVENT_RORG, _command_template=None)
+            with self.assertRaises(RuntimeError):
+                command(switch)
+
+    def test_msc_lookup_keeps_the_historical_unique_id(self):
+        def init_switch(entity, device_id, data_field, channel, **kwargs):
+            entity._data_field = entity._attr_unique_id = f"{data_field}_channel_{channel}"
+
+        init = load_handler(
+            "switch.py", "__init__", "DynamicEnOceanSwitch",
+            DynamicEnoceanEntity=SimpleNamespace(__init__=Mock()),
+            EnOceanSwitch=SimpleNamespace(__init__=init_switch),
+        )
+        switch = SimpleNamespace()
+        init(switch, [1, 2, 3, 4], pv.PUREVENT_RORG, 1, 0, "SURV", channel=30)
+        self.assertEqual(switch._attr_unique_id, "SURV_channel_30")
+        self.assertEqual(switch._data_field, "SURV")
+        self.assertIsNone(switch._attr_is_on)
+
+    def test_async_service_uses_the_dongle_without_updating_state_optimistically(self):
+        switch = SimpleNamespace(
+            _rorg=pv.PUREVENT_RORG, _data_field="SURV", _attr_is_on=None,
+            dev_id=[0xAA, 0xBB, 0xCC, 0xDD],
+        )
+        handler = load_handler(
+            "switch.py", "_async_set_purevent_switch", "DynamicEnOceanSwitch",
+            DATA_ENOCEAN="enocean", ENOCEAN_DONGLE="dongle", HomeAssistantError=RuntimeError,
+        )
+        switch._async_set_purevent_switch = MethodType(handler, switch)
+        dongle = SimpleNamespace(async_set_purevent_switch=AsyncMock())
+        switch.hass = SimpleNamespace(data={"enocean": {"dongle": dongle}})
+        for action, enabled in (("async_turn_on", True), ("async_turn_off", False)):
+            with self.subTest(action=action):
+                turn = load_handler("switch.py", action, "DynamicEnOceanSwitch")
+                asyncio.run(turn(switch))
+                dongle.async_set_purevent_switch.assert_awaited_with(switch.dev_id, "SURV", enabled)
+                self.assertIsNone(switch._attr_is_on)
+
+
+def observe_functions(control, flags, now):
+    data = bytes([0xD1, 0x07, 0x90, 0x01, flags, *([0] * 13)])
+    parsed = {
+        field: {"raw_value": int(bool(flags & bit))}
+        for field, bit in (pv.FUNCTION_BITS | {"VAC": 0x01}).items()
+    }
+    control.observe(data, parsed, now)
+
+
+def create_dongle(state, *, enabled=True):
+    device = (0xAA, 0xBB, 0xCC, 0xDD)
+    dongle = SimpleNamespace(
+        config_entry=SimpleNamespace(options={pv.EXPERIMENTAL_COMMANDS: enabled}),
+        base_id=bytes([0x11, 0x22, 0x33, 0x44]),
+        _is_purevent_unit=Mock(return_value=True),
+        _purevent_controls={device: state},
+        diagnostics=diag.DiagnosticState(),
+        _send_message_callback=Mock(return_value=True),
+    )
+    for name in (
+        "_require_purevent_controls", "_send_purevent_request",
+        "async_set_purevent_switch", "send_purevent_command", "send_purevent_boost",
+        "async_set_purevent_mode",
+    ):
+        handler = load_handler(
+            "dongle.py", name, "EnOceanDongle",
+            HomeAssistantError=RuntimeError, MSCPacket=MSCPacket, asyncio=asyncio,
+        )
+        setattr(dongle, name, MethodType(handler, dongle))
+    return dongle, list(device)
+
+
+class ControlTests(unittest.TestCase):
+    def test_purevent_mode_reads_standby_zero_and_keeps_confirmed_state(self):
+        receive = load_handler(
+            "select.py", "value_changed", "DynamicEnOceanSelect",
+            PUREVENT_RORG=pv.PUREVENT_RORG, VENTILATION_MODES=pv.VENTILATION_MODES,
+            ventilation_mode=pv.ventilation_mode,
+        )
+        entity = SimpleNamespace(
+            _is_purevent_boost=False, _rorg=pv.PUREVENT_RORG, _rorg_func=1, _rorg_type=0,
+            _data_field="MF", _current_option="Eco", schedule_update_ha_state=Mock(),
+        )
+        receive(entity, parse_msc("D1 07 90 00 22 00 0D 1E 1A 00 00 01 00"))
+        self.assertEqual(entity._current_option, "Standby")
+        receive(entity, parse_msc("D1 07 90 FF 22 00 0D 1E 1A 00 00 01 00"))
+        self.assertEqual(entity._current_option, "Standby")
+        entity.schedule_update_ha_state.assert_called_once()
+
+    def test_purevent_mode_select_calls_the_confirmed_command_without_setting_optimistic_state(self):
+        select = load_handler(
+            "select.py", "async_select_option", "DynamicEnOceanSelect",
+            DATA_ENOCEAN="enocean", ENOCEAN_DONGLE="dongle", PUREVENT_RORG=pv.PUREVENT_RORG,
+            VENTILATION_MODES=pv.VENTILATION_MODES, HomeAssistantError=RuntimeError,
+        )
+        dongle = SimpleNamespace(async_set_purevent_mode=AsyncMock())
+        entity = SimpleNamespace(
+            _is_purevent_boost=False, _rorg=pv.PUREVENT_RORG, _rorg_func=1, _rorg_type=0,
+            _data_field="MF", _current_option="Eco", _attr_options=list(pv.VENTILATION_MODES),
+            dev_id=[0xAA, 0xBB, 0xCC, 0xDD], hass=SimpleNamespace(data={"enocean": {"dongle": dongle}}),
+            async_write_ha_state=Mock(),
+        )
+        asyncio.run(select(entity, "Standby"))
+        dongle.async_set_purevent_mode.assert_awaited_once_with(entity.dev_id, 0)
+        self.assertEqual(entity._current_option, "Eco")
+        entity.async_write_ha_state.assert_not_called()
+
+    def test_standby_waits_for_matching_reply_and_leaves_other_settings_untouched(self):
+        state = pv.PureventControls()
+        dongle, device = create_dongle(state, enabled=False)
+        standby = parse_msc("D1 07 90 00 22 00 0D 1E 1A 00 00 01 00")
+        eco = parse_msc("D1 07 90 01 22 00 0D 1E 1A 00 00 01 00")
+        dongle._send_message_callback.side_effect = lambda _: state.observe(eco.data, eco.parsed, pv.monotonic()) or True
+        with patch.object(pv, "MODE_REPLY_TIMEOUT", 0), self.assertRaisesRegex(RuntimeError, "pas confirmé.*Standby"):
+            asyncio.run(dongle.async_set_purevent_mode(device, 0))
+        packet = dongle._send_message_callback.call_args.args[0]
+        self.assertEqual(bytes(packet.data[:12]), bytes.fromhex("D1 07 90 00 FF FF FF FF FF FF FF 01"))
+        dongle._send_message_callback.side_effect = lambda _: state.observe(standby.data, standby.parsed, pv.monotonic()) or True
+        asyncio.run(dongle.async_set_purevent_mode(device, 0))
+
+    def test_only_requested_bit_changes_then_waits_for_readback(self):
+        state = pv.PureventControls()
+        observe_functions(state, 0x32, 0)
+        self.assertEqual(state.change_function("DEBF", True, now=1), 0x3A)
+        observe_functions(state, 0x32, 2)
+        with self.assertRaisesRegex(ValueError, "précédente"):
+            state.change_function("SURV", False, now=3)
+        with self.assertRaisesRegex(ValueError, "Actualise"):
+            state.change_function("SURV", False, now=7)
+        observe_functions(state, 0x3A, 8)
+        self.assertEqual(state.change_function("SURV", False, now=9), 0x38)
+
+    def test_stale_vacation_and_unknown_bits_prevent_writes(self):
+        state = pv.PureventControls()
+        observe_functions(state, 0x30, 0)
+        with self.assertRaisesRegex(ValueError, "Actualise"):
+            state.change_function("DEBF", True, now=31)
+        for functions in (0x01, 0x04, 0x40, 0x80):
+            observe_functions(state, functions, 32)
+            with self.assertRaisesRegex(ValueError, "Commande bloquée"):
+                state.change_function("SURV", True, now=33)
+
+    def test_solar_write_needs_reported_module_and_does_not_change_other_fields(self):
+        state = pv.PureventControls()
+        dongle, device = create_dongle(state)
+        state.observe([0xD1, 0x07, 0x94], {"SOLARR": {"raw_value": 0}}, pv.monotonic())
+        with self.assertRaisesRegex(RuntimeError, "ne signale pas"):
+            dongle.send_purevent_command(device, "TEMPSOL", 22)
+        dongle._send_message_callback.assert_not_called()
+        state.observe([0xD1, 0x07, 0x94], {"SOLARR": {"raw_value": 1}}, pv.monotonic())
+        with self.assertRaisesRegex(RuntimeError, "invalide"):
+            dongle.send_purevent_command(device, "TEMPSOL", 17)
+        dongle.send_purevent_command(device, "TEMPSOL", 22)
+        packet = dongle._send_message_callback.call_args.args[0]
+        self.assertEqual(bytes(packet.data[:12]), bytes.fromhex("D1 07 90 FF FF FF FF FF FF FF 16 01"))
+
+    def test_solar_select_uses_raw_enum_value_without_optimistic_state(self):
+        select = load_handler(
+            "select.py", "async_select_option", "DynamicEnOceanSelect",
+            DATA_ENOCEAN="enocean", ENOCEAN_DONGLE="dongle",
+            HomeAssistantError=RuntimeError,
+        )
+        dongle = SimpleNamespace(send_purevent_command=Mock())
+        entity = SimpleNamespace(
+            _is_purevent_boost=False,
+            _rorg=pv.PUREVENT_RORG, _rorg_func=1, _rorg_type=0,
+            _data_field="TEMPCSOLAR", _attr_options=["Désactivé", "22°C"],
+            _enum_items=[{"description": "Désactivé", "value": 0},
+                         {"description": "22°C", "value": 22}],
+            _current_option="22°C", dev_id=[0xAA, 0xBB, 0xCC, 0xDD],
+            hass=SimpleNamespace(data={"enocean": {"dongle": dongle}}),
+        )
+        asyncio.run(select(entity, "Désactivé"))
+        dongle.send_purevent_command.assert_called_once_with(entity.dev_id, "TEMPSOL", 0)
+        self.assertEqual(entity._current_option, "22°C")
+
+
+class BoostTests(unittest.TestCase):
+    def fake_boost(self, state=None):
+        entity = SimpleNamespace(
+            _is_purevent_boost=True, _data_field="BOOS", _current_option=state,
+            _boost_deadline=None, _boost_pending_until=0,
+            _attr_extra_state_attributes={"boost_remaining": pv.boost_remaining_text(state, None, 100)},
+            schedule_update_ha_state=Mock(), async_write_ha_state=Mock(),
+        )
+        entity._set_boost_remaining = MethodType(
+            load_handler("select.py", "_set_boost_remaining", "DynamicEnOceanSelect"), entity,
+        )
+        return entity
+
+    def test_receive_options_are_unique_and_unknown_duration_is_shown_only_when_active(self):
+        receive = load_handler("select.py", "value_changed", "DynamicEnOceanSelect")
+        entity = self.fake_boost()
+        for raw, expected in (
+            (0, "Inactif"),
+            (1, pv.BOOST_ACTIVE_UNKNOWN),
+            (255, pv.BOOST_ACTIVE_UNKNOWN),
+            (30, "Durée restantes 30min"),
+            (200, "Durée restantes 200min"),
+            (201, None),
+            (0, "Inactif"),
+        ):
+            with self.subTest(raw=raw):
+                reply = parse_msc(f"D1 07 90 01 22 {raw:02X} 0D 1E 1A 00 00 01 00")
+                receive(entity, reply)
+                self.assertEqual(entity._current_option, expected)
+                self.assertEqual(entity._attr_options.count(pv.BOOST_ACTIVE_UNKNOWN), int(raw in (1, 255)))
+                self.assertEqual(len(entity._attr_options), len(set(entity._attr_options)))
+                self.assertIn("Durée restantes 30min", entity._attr_options)
+        receive(entity, SimpleNamespace(parsed={"ETATS": "Mode Normal"}))
+        self.assertEqual(entity._current_option, "Inactif")
+
+    def test_select_sends_duration_or_stop_without_optimistic_state(self):
+        select = load_handler(
+            "select.py", "async_select_option", "DynamicEnOceanSelect",
+            DATA_ENOCEAN="enocean", ENOCEAN_DONGLE="dongle",
+            HomeAssistantError=RuntimeError, ServiceValidationError=ValueError,
+        )
+        dongle = SimpleNamespace(send_purevent_boost=Mock())
+        entity = self.fake_boost("Inactif")
+        entity.dev_id = [0xAA, 0xBB, 0xCC, 0xDD]
+        entity.hass = SimpleNamespace(data={"enocean": {"dongle": dongle}})
+        with self.assertRaisesRegex(ValueError, "état reçu"):
+            asyncio.run(select(entity, pv.BOOST_ACTIVE_UNKNOWN))
+        dongle.send_purevent_boost.assert_not_called()
+        for option, minutes in (
+            ("Durée restantes 30min", 30), ("Inactif", 0), ("15 min", 15),
+            ("30 min", 30), ("1 heure", 60), ("2 heures", 120), ("3 h 20 min", 200),
+        ):
+            asyncio.run(select(entity, option))
+            dongle.send_purevent_boost.assert_called_with(entity.dev_id, minutes)
+            self.assertEqual(entity._current_option, "Inactif")
+        entity.async_write_ha_state.assert_not_called()
+
+    def test_confirmed_boost_counts_down_the_requested_duration_and_resets_after_stop(self):
+        now = Mock(return_value=100)
+        entity = self.fake_boost("Inactif")
+        entity.dev_id = [0xAA, 0xBB, 0xCC, 0xDD]
+        dongle = SimpleNamespace(send_purevent_boost=Mock())
+        entity.hass = SimpleNamespace(data={"enocean": {"dongle": dongle}})
+        select = load_handler(
+            "select.py", "async_select_option", "DynamicEnOceanSelect",
+            DATA_ENOCEAN="enocean", ENOCEAN_DONGLE="dongle", monotonic=now,
+        )
+        receive = load_handler("select.py", "value_changed", "DynamicEnOceanSelect", monotonic=now)
+        tick = load_handler("select.py", "_async_tick_boost", "DynamicEnOceanSelect", monotonic=now)
+        inactive = parse_msc("D1 07 90 01 22 00 0D 1E 1A 00 00 01 00")
+        active = parse_msc("D1 07 90 01 22 01 0D 1E 1A 00 00 01 00")
+        asyncio.run(select(entity, "2 heures"))
+        receive(entity, inactive)
+        self.assertEqual(entity._attr_extra_state_attributes["boost_remaining"], "Inactif")
+        receive(entity, active)
+        self.assertEqual(entity._current_option, pv.BOOST_ACTIVE_UNKNOWN)
+        self.assertEqual(entity._attr_extra_state_attributes["boost_remaining"], "Temps restant · 2 h 00 min")
+        now.return_value += 95 * 60
+        tick(entity, None)
+        tick(entity, None)
+        self.assertEqual(entity._attr_extra_state_attributes["boost_remaining"], "Temps restant · 0 h 25 min")
+        entity.async_write_ha_state.assert_called_once()
+        now.return_value += 26 * 60
+        tick(entity, None)
+        self.assertEqual(entity._attr_extra_state_attributes["boost_remaining"],
+                         "Temps restant · 0 h 00 min · caisson encore en Boost")
+        receive(entity, inactive)
+        receive(entity, active)
+        self.assertEqual(entity._attr_extra_state_attributes["boost_remaining"], pv.BOOST_ACTIVE_UNKNOWN)
+
+    def test_numeric_radio_duration_is_preferred_over_the_local_countdown(self):
+        self.assertEqual(pv.boost_remaining_text("Durée restantes 65min", 7300, 100), "Temps restant · 1 h 05 min")
+
+    def test_only_qualified_boost_bytes_are_sent_without_experimental_opt_in(self):
+        dongle, device = create_dongle(pv.PureventControls(), enabled=False)
+        for value in (1, 255, 201, True, -2):
+            with self.subTest(value=value), self.assertRaisesRegex(RuntimeError, "entre 2 et 200"):
+                dongle.send_purevent_boost(device, value)
+        dongle._send_message_callback.assert_not_called()
+        for minutes in (0, 2, 15, 30, 60, 120, 200):
+            with self.subTest(minutes=minutes):
+                dongle.send_purevent_boost(device, minutes)
+                packet = dongle._send_message_callback.call_args.args[0]
+                self.assertEqual(
+                    bytes(packet.data[:12]),
+                    bytes.fromhex(f"D1 07 90 FF FF FF {minutes:02X} FF FF FF FF 01"),
+                )
+
+
+class RadioCommandTests(unittest.IsolatedAsyncioTestCase):
+    async def test_old_state_requests_read_and_waits_for_matching_full_write_reply(self):
+        state = pv.PureventControls()
+        observe_functions(state, 0x30, pv.monotonic() - 31)
+        dongle, device = create_dongle(state)
+        task = asyncio.create_task(dongle.async_set_purevent_switch(device, "SURV", True))
+        try:
+            await asyncio.sleep(0)
+            [read] = [call.args[0] for call in dongle._send_message_callback.call_args_list]
+            self.assertEqual(bytes(read.data[:12]), bytes.fromhex("D1 07 90 FF FF FF FF FF FF FF FF 01"))
+            self.assertEqual(list(read.sender), list(dongle.base_id))
+            observe_functions(state, 0x30, pv.monotonic() - 1)
+            incomplete = parse_msc("D1 07 90 01 38 00 0D 1E 1A 00 00 01 00")
+            incomplete.parsed.pop("BYP")
+            state.observe(incomplete.data, incomplete.parsed, pv.monotonic())
+            await asyncio.sleep(0)
+            self.assertEqual(dongle._send_message_callback.call_count, 1)
+
+            reply = parse_msc("D1 07 90 01 38 00 0D 1E 1A 00 00 01 00")
+            state.observe(reply.data, reply.parsed, pv.monotonic())
+            await asyncio.sleep(0)
+            self.assertEqual(dongle._send_message_callback.call_count, 2)
+            write = dongle._send_message_callback.call_args.args[0]
+            self.assertEqual(bytes(write.data[:12]), bytes.fromhex("D1 07 90 FF 3A FF FF FF FF FF FF 01"))
+            self.assertEqual(write.optional, read.optional)
+
+            observe_functions(state, 0x32, pv.monotonic())
+            await asyncio.sleep(0)
+            self.assertFalse(task.done(), "The other function bits differed")
+            observe_functions(state, 0x3A, pv.monotonic())
+            await task
+            self.assertEqual(dongle.diagnostics.last_command.result, "confirmed")
+            self.assertIs(
+                dongle.diagnostics.last_confirmed_command, dongle.diagnostics.last_command
+            )
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    async def test_fresh_state_skips_read_and_same_value_skips_write(self):
+        state = pv.PureventControls()
+        observe_functions(state, 0x30, pv.monotonic())
+        dongle, device = create_dongle(state)
+        await dongle.async_set_purevent_switch(device, "DEBF", False)
+        dongle._send_message_callback.assert_not_called()
+        self.assertEqual(dongle.diagnostics.last_command.result, "already_set")
+
+        def send_and_reply(_packet):
+            observe_functions(state, 0x38, pv.monotonic())
+            return True
+
+        dongle._send_message_callback.side_effect = send_and_reply
+        await dongle.async_set_purevent_switch(device, "DEBF", True)
+        dongle._send_message_callback.assert_called_once()
+        self.assertEqual(dongle._send_message_callback.call_args.args[0].data[4], 0x38)
+
+    async def test_no_read_response_never_sends_a_write(self):
+        dongle, device = create_dongle(pv.PureventControls())
+        with patch.object(pv, "FUNCTION_REPLY_TIMEOUT", 0):
+            with self.assertRaisesRegex(RuntimeError, "Aucune commande de réglage envoyée"):
+                await dongle.async_set_purevent_switch(device, "SURV", True)
+        dongle._send_message_callback.assert_called_once()
+        self.assertEqual(dongle._send_message_callback.call_args.args[0].data[4], 0xFF)
+        observation = dongle.diagnostics.last_command
+        self.assertEqual(observation.result, "no_read_response")
+        self.assertFalse(observation.write_queued)
+
+    async def test_no_write_confirmation_reports_error_and_clears_the_old_state(self):
+        state = pv.PureventControls()
+        observe_functions(state, 0x30, pv.monotonic())
+        dongle, device = create_dongle(state)
+        with patch.object(pv, "FUNCTION_REPLY_TIMEOUT", 0):
+            with self.assertRaisesRegex(RuntimeError, "n’a pas confirmé le réglage"):
+                await dongle.async_set_purevent_switch(device, "SURV", True)
+        self.assertIsNone(state.functions)
+        dongle._send_message_callback.assert_called_once()
+        observation = dongle.diagnostics.last_command
+        self.assertEqual(observation.result, "write_unconfirmed")
+        self.assertTrue(observation.write_queued)
+        self.assertIsNone(dongle.diagnostics.last_confirmed_command)
+
+    async def test_stopped_serial_reader_does_not_count_as_a_queued_write(self):
+        state = pv.PureventControls()
+        observe_functions(state, 0x30, pv.monotonic())
+        dongle, device = create_dongle(state)
+        dongle._send_message_callback.return_value = False
+        with self.assertRaisesRegex(RuntimeError, "clé EnOcean est indisponible"):
+            await dongle.async_set_purevent_switch(device, "SURV", True)
+        observation = dongle.diagnostics.last_command
+        self.assertEqual(observation.result, "not_sent")
+        self.assertFalse(observation.write_queued)
+
+    async def test_vacation_and_opt_in_guards_apply_to_requests(self):
+        state = pv.PureventControls()
+        dongle, device = create_dongle(state, enabled=False)
+        with self.assertRaisesRegex(RuntimeError, "expérimentales"):
+            await dongle.async_set_purevent_switch(device, "SURV", True)
+        dongle._send_message_callback.assert_not_called()
+        dongle.config_entry.options[pv.EXPERIMENTAL_COMMANDS] = True
+        def send_and_reply(_packet):
+            observe_functions(state, 0x31, pv.monotonic())
+            return True
+
+        dongle._send_message_callback.side_effect = send_and_reply
+        with self.assertRaisesRegex(RuntimeError, "vacances"):
+            await dongle.async_set_purevent_switch(device, "SURV", True)
+        dongle._send_message_callback.assert_called_once()
+
+    async def test_overlapping_command_is_rejected_and_disconnect_aborts_wait(self):
+        state = pv.PureventControls()
+        dongle, device = create_dongle(state)
+        task = asyncio.create_task(dongle.async_set_purevent_switch(device, "SURV", True))
+        try:
+            await asyncio.sleep(0)
+            with self.assertRaisesRegex(RuntimeError, "précédente"):
+                await dongle.async_set_purevent_switch(device, "DEBF", True)
+            state.disconnect()
+            with self.assertRaisesRegex(RuntimeError, "plus disponible"):
+                await task
+            dongle._send_message_callback.assert_called_once()
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+
+class ProbeTests(unittest.TestCase):
+    def test_real_parser_distinguishes_invalid_absent_slot_from_zero_degrees(self):
+        packet = parse_msc("D1 07 96 03 00 2D FF 00 FF 00")
+        update = load_handler("sensor.py", "value_changed", "DynamicEnOceanSensor")
+        for field, expected in (("TEMP3", 0), ("HUM3", 45), ("TEMP4", None), ("HUM4", None)):
+            with self.subTest(field=field):
+                sensor = SimpleNamespace(
+                    _rorg=pv.PUREVENT_RORG, _data_field=field,
+                    schedule_update_ha_state=Mock(), _attr_native_value=10,
+                )
+                update(sensor, packet)
+                self.assertEqual(sensor._attr_native_value, expected)
+
+    def test_absence_clears_state_but_zero_is_a_valid_present_reading(self):
+        update = load_handler("sensor.py", "value_changed", "DynamicEnOceanSensor")
+        sensor = SimpleNamespace(
+            _rorg=pv.PUREVENT_RORG, _data_field="TEMP3",
+            schedule_update_ha_state=Mock(), _attr_native_value=18,
+        )
+        data = bytes.fromhex("D1 07 96")
+        update(sensor, SimpleNamespace(
+            data=data, parsed={"POS3": {"raw_value": 255}, "TEMP3": {"value": 0}},
+        ))
+        self.assertIsNone(sensor._attr_native_value)
+        update(sensor, SimpleNamespace(
+            data=data, parsed={"POS3": {"raw_value": 3}, "TEMP3": {"value": 0}},
+        ))
+        self.assertEqual(sensor._attr_native_value, 0)
+        update(sensor, SimpleNamespace(
+            data=data, parsed={"POS3": {"raw_value": 3},
+                               "TEMP3": {"value": 255, "out_of_range": True}},
+        ))
+        self.assertIsNone(sensor._attr_native_value)
+        self.assertEqual(sensor.schedule_update_ha_state.call_count, 3)
+
+    def test_invalid_probe_subfield_does_not_drop_whole_telegram(self):
+        handler = load_handler("dongle.py", "_has_out_of_range_fields", "EnOceanDongle")
+        dongle = SimpleNamespace(_is_purevent_probe_packet=lambda packet: True)
+        parsed = {"HUM3": {"raw_value": 255, "out_of_range": True}}
+        self.assertFalse(handler(dongle, SimpleNamespace(parsed=parsed)))
+        parsed["OTHER"] = {"out_of_range": True}
+        self.assertTrue(handler(dongle, SimpleNamespace(parsed=parsed)))
+
+    def test_observed_firmware_code_and_uncertain_hardware_codes(self):
+        self.assertEqual(pv.radio_diagnostic({"VLOG": 100}, "VLOG"), ("6.4", 100))
+        self.assertEqual(pv.radio_diagnostic({"VELEC": 48}, "VELEC"), ("0x30", 48))
+        self.assertEqual(pv.radio_diagnostic({"TYPCAI": 2}, "TYPCAI"), ("0x02", 2))
+
+
+def create_packet_validator():
+    format_id = load_function("entity.py", "format_device_id_hex")
+    dongle = SimpleNamespace(
+        _is_purevent_unit=Mock(return_value=False),
+        _log_invalid_packet_warning=Mock(),
+        _log_invalid_enum_warning=Mock(),
+        _trigger_dongle_reset=Mock(),
+        _device_warnings={},
+        _device_invalid_packet_count={},
+        _dongle_reset_threshold=5,
+    )
+    for name in (
+        "_get_device_warnings", "_has_out_of_range_fields", "_has_invalid_enum_fields",
+        "_validate_and_track_packet", "reset_invalid_packet_count",
+    ):
+        handler = load_handler(
+            "dongle.py", name, "EnOceanDongle", format_device_id_hex=format_id,
+        )
+        setattr(dongle, name, MethodType(handler, dongle))
+    return dongle
+
+
+class PacketResetTests(unittest.TestCase):
+    def test_interleaved_valid_packets_break_the_invalid_streak(self):
+        dongle = create_packet_validator()
+        sender = [1, 2, 3, 4]
+        invalid = SimpleNamespace(sender=sender, parsed={"VALUE": {"out_of_range": True}})
+        valid = SimpleNamespace(sender=sender, parsed={"VALUE": {"value": 10}})
+        for _ in range(6):
+            self.assertFalse(dongle._validate_and_track_packet(invalid))
+            self.assertTrue(dongle._validate_and_track_packet(valid))
+        self.assertEqual(dongle._device_invalid_packet_count, {})
+        dongle._trigger_dongle_reset.assert_not_called()
+        dongle._log_invalid_packet_warning.assert_called_once()
+
+    def test_valid_packet_from_other_sender_leaves_five_packet_threshold_intact(self):
+        dongle = create_packet_validator()
+        sender = [1, 2, 3, 4]
+        invalid_range = SimpleNamespace(sender=sender, parsed={"VALUE": {"out_of_range": True}})
+        invalid_enum = SimpleNamespace(sender=sender, parsed={"ENUM": {"invalid_enum": True}})
+        other = SimpleNamespace(sender=[5, 6, 7, 8], parsed={"VALUE": {"value": 10}})
+        for invalid in (invalid_range, invalid_enum, invalid_range, invalid_enum):
+            self.assertFalse(dongle._validate_and_track_packet(invalid))
+            self.assertTrue(dongle._validate_and_track_packet(other))
+        self.assertEqual(dongle._device_invalid_packet_count, {"01:02:03:04": 4})
+        dongle._trigger_dongle_reset.assert_not_called()
+        self.assertFalse(dongle._validate_and_track_packet(invalid_range))
+        dongle._trigger_dongle_reset.assert_called_once_with("01:02:03:04")
+
+
+class TelemetryTests(unittest.TestCase):
+    def test_out_of_range_pressure_preserves_other_measurements(self):
+        packet = parse_msc("D1 07 92 08 03 06 4B 22 02 03")
+        self.assertTrue(packet.parsed["CPDIFF"]["out_of_range"])
+        self.assertEqual(packet.parsed["CPDIFF"]["raw_value"], 774)
+        dongle = create_packet_validator()
+        dongle._is_purevent_unit.return_value = True
+        dongle._device_invalid_packet_count["aa:bb:cc:dd"] = 4
+        self.assertTrue(dongle._validate_and_track_packet(packet))
+        self.assertEqual(dongle._device_invalid_packet_count, {})
+        dongle._log_invalid_packet_warning.assert_not_called()
+        dongle._trigger_dongle_reset.assert_not_called()
+
+        update = load_handler("sensor.py", "value_changed", "DynamicEnOceanSensor")
+        extract = load_handler("entity.py", "_get_parsed_value", "DynamicEnoceanEntity")
+        for field, expected in (
+            ("CPDIFF", None), ("TEMPEXT", 8.0), ("IEFIL", 75.0),
+            ("RCBEAU", 34.0), ("DFONC", 515.0),
+        ):
+            with self.subTest(field=field):
+                sensor = SimpleNamespace(
+                    _rorg=pv.PUREVENT_RORG, _rorg_func=1, _rorg_type=0,
+                    _data_field=field, _fields=None, _value_template=None,
+                    _attr_native_value=10, schedule_update_ha_state=Mock(),
+                )
+                sensor._get_parsed_value = MethodType(extract, sensor)
+                update(sensor, packet)
+                self.assertEqual(sensor._attr_native_value, expected)
+                sensor.schedule_update_ha_state.assert_called_once()
+                if field == "CPDIFF":
+                    update(sensor, parse_msc("D1 07 92 08 00 00 4B 22 02 03"))
+                    self.assertEqual(sensor._attr_native_value, 0)
+
+    def test_range_exception_is_limited_to_complete_purevent_telemetry(self):
+        out_of_range = load_handler("dongle.py", "_has_out_of_range_fields", "EnOceanDongle")
+        good = parse_msc("D1 07 92 08 03 06 4B 22 02 03")
+        dongle = SimpleNamespace(_is_purevent_unit=Mock(return_value=False))
+        self.assertTrue(out_of_range(dongle, good))
+        dongle._is_purevent_unit.return_value = True
+        for data in (good.data[:-1], [*good.data[:2], 0x90, *good.data[3:]]):
+            with self.subTest(data=data):
+                invalid = SimpleNamespace(data=data, parsed=good.parsed, sender=good.sender)
+                self.assertTrue(out_of_range(dongle, invalid))
+        good.parsed["UNQUALIFIED"] = {"out_of_range": True}
+        self.assertTrue(out_of_range(dongle, good))
+
+
+class LifecycleTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unload_releases_a_real_serial_port_for_the_next_reader(self):
+        if os.name != "posix":
+            self.skipTest("A POSIX pseudo-terminal is required")
+        import pty
+
+        unload = load_handler(
+            "dongle.py", "async_unload", "EnOceanDongle",
+            SERIAL_STOP_TIMEOUT=5, HomeAssistantError=RuntimeError,
+        )
+        master, slave = pty.openpty()
+        self.addCleanup(os.close, master)
+        self.addCleanup(os.close, slave)
+        path = os.ttyname(slave)
+        ports = []
+
+        def open_serial(*args, **kwargs):
+            port = Serial(*args, **kwargs)
+            ports.append(port)
+            return port
+
+        with patch("enocean.communicators.serialcommunicator.serial.Serial", side_effect=open_serial):
+            for _ in range(2):
+                reader = SerialCommunicator(port=path)
+                reader.start()
+                try:
+                    disconnect_listener = Mock()
+                    cancel_check = Mock()
+                    pending_state = Mock()
+                    dongle = SimpleNamespace(
+                        _communicator=reader, _unload_lock=asyncio.Lock(),
+                        base_id=[0x11, 0x22, 0x33, 0x44],
+                        _purevent_controls={"device": pending_state},
+                        dispatcher_disconnect_handle=disconnect_listener,
+                        _cancel_connection_check=cancel_check,
+                        _learning_task=None,
+                        diagnostics=diag.DiagnosticState(usb_status="connected"),
+                        hass=SimpleNamespace(async_add_executor_job=asyncio.to_thread),
+                    )
+                    self.assertTrue(ports[-1].is_open)
+                    await unload(dongle)
+                    await unload(dongle)
+                    self.assertFalse(ports[-1].is_open)
+                    self.assertFalse(reader.is_alive())
+                    self.assertIsNone(dongle.base_id)
+                    self.assertEqual(dongle.diagnostics.usb_status, "stopped")
+                    pending_state.disconnect.assert_called_once()
+                    disconnect_listener.assert_called_once()
+                    cancel_check.assert_called_once()
+                finally:
+                    reader.stop()
+                    await asyncio.to_thread(reader.join, 5)
+
+    def test_dead_reader_schedules_one_home_assistant_reload(self):
+        check = load_handler(
+            "dongle.py", "_check_connection", "EnOceanDongle",
+            ConfigEntryState=SimpleNamespace(LOADED="loaded"), _LOGGER=Mock(),
+        )
+        cancel_check = Mock()
+        schedule_reload = Mock()
+        dongle = SimpleNamespace(
+            config_entry=SimpleNamespace(state="loaded", entry_id="test-entry"),
+            _closing=False, _cancel_connection_check=cancel_check,
+            _communicator=SimpleNamespace(is_alive=Mock(return_value=True)),
+            base_id=[0x11, 0x22, 0x33, 0x44],
+            diagnostics=diag.DiagnosticState(usb_status="connected"),
+            hass=SimpleNamespace(config_entries=SimpleNamespace(async_schedule_reload=schedule_reload)),
+        )
+        check(dongle, None)
+        schedule_reload.assert_not_called()
+        dongle._communicator.is_alive.return_value = False
+        check(dongle, None)
+        check(dongle, None)
+        self.assertIsNone(dongle.base_id)
+        self.assertEqual(dongle.diagnostics.usb_status, "disconnected")
+        schedule_reload.assert_called_once_with("test-entry")
+        cancel_check.assert_called_once()
+
+    async def test_unload_keeps_adapter_until_home_assistant_unloads_platforms(self):
+        platforms = ["sensor", "switch"]
+        unload = load_handler(
+            "__init__.py", "async_unload_entry", None,
+            PLATFORMS=platforms, DATA_ENOCEAN="enocean", ENOCEAN_DONGLE="dongle",
+        )
+        adapter = SimpleNamespace(async_unload=AsyncMock())
+        entry = object()
+        platform_unload = AsyncMock(return_value=False)
+        hass = SimpleNamespace(
+            data={"enocean": {"dongle": adapter}},
+            config_entries=SimpleNamespace(async_unload_platforms=platform_unload),
+        )
+        self.assertFalse(await unload(hass, entry))
+        adapter.async_unload.assert_not_awaited()
+        self.assertEqual(hass.data["enocean"]["dongle"], adapter)
+
+        platform_unload.return_value = True
+        self.assertTrue(await unload(hass, entry))
+        platform_unload.assert_awaited_with(entry, platforms)
+        adapter.async_unload.assert_awaited_once()
+        self.assertNotIn("enocean", hass.data)
+
+    async def test_missing_serial_port_requests_home_assistant_setup_retry(self):
+        class AdapterNotReady(Exception):
+            pass
+
+        entry = SimpleNamespace(entry_id="test-entry", data={"device": "/dev/fake-enocean"})
+        constructor = Mock(side_effect=OSError(ENOENT, "Missing adapter"))
+        setup = load_handler(
+            "__init__.py", "async_setup_entry", None,
+            CONF_DEVICE="device", EnOceanDongle=constructor,
+            ConfigEntryNotReady=AdapterNotReady,
+            DATA_PUREVENT_DIAGNOSTICS="diagnostics", DiagnosticState=diag.DiagnosticState,
+            ENOENT=ENOENT, ENODEV=ENODEV, ENXIO=ENXIO,
+        )
+        hass = SimpleNamespace(data={}, async_add_executor_job=asyncio.to_thread)
+        with self.assertRaisesRegex(AdapterNotReady, "port série EnOcean est indisponible"):
+            await setup(hass, entry)
+        diagnostics = hass.data["diagnostics"]["test-entry"]
+        constructor.assert_called_once_with(hass, "/dev/fake-enocean", entry, diagnostics)
+        self.assertEqual(diagnostics.usb_status, "missing")
+
+
+class DiagnosticsTests(unittest.IsolatedAsyncioTestCase):
+    async def test_native_export_uses_only_anonymous_observations(self):
+        state = diag.DiagnosticState()
+        state.set_usb_status("connected", 50)
+        first = "170,187,204,221"
+        second = "17,34,51,68"
+        state.radio_received.update({first: 170, second: 70})
+        confirmed = state.begin_command("SURV", True, 160)
+        confirmed.write_queued = True
+        confirmed.result = "confirmed"
+        state.last_confirmed_command = confirmed
+        state.begin_command("DEBF", False, 180).result = "not_sent"
+        entry = SimpleNamespace(
+            entry_id="private-entry-id", state=SimpleNamespace(value="loaded"),
+            title="private-machine-name",
+            data={
+                "device": "/dev/serial/by-id/private-usb-path",
+                "serial_number": "private-device-serial",
+                "device_profiles": {
+                    first: {"rorg": pv.PUREVENT_RORG, "func": 1, "type": 0},
+                    second: {"rorg": str(pv.PUREVENT_RORG), "func": 1, "type": 0},
+                    "private-assistant-id": {"rorg": pv.PUREVENT_RORG, "func": 0, "type": 0},
+                    "invalid-profile": ["private-content"],
+                },
+            },
+            options={pv.EXPERIMENTAL_COMMANDS: True, "token": "private-token"},
+        )
+        hass = SimpleNamespace(data={"diagnostics": {entry.entry_id: state}})
+        export = load_handler(
+            "diagnostics.py", "async_get_config_entry_diagnostics", None,
+            DATA_PUREVENT_DIAGNOSTICS="diagnostics", CONF_DEVICE_PROFILES="device_profiles",
+            DiagnosticState=diag.DiagnosticState, monotonic=lambda: 205,
+            Mapping=Mapping, suppress=suppress,
+        )
+        export_data = await export(hass, entry)
+        self.assertEqual(export_data["usb"], {"status": "connected"})
+        self.assertEqual(export_data["radio"], {"silence_threshold_seconds": 120, "caissons": [
+            {"status": "receiving", "last_reception_age_seconds": 35},
+            {"status": "silent", "last_reception_age_seconds": 135},
+        ]})
+        self.assertEqual(export_data["last_switch_command"]["result"], "not_sent")
+        self.assertEqual(export_data["last_confirmed_switch_command"]["result"], "confirmed")
+        serialized = json.dumps(export_data)
+        for value in (first, second, "private-", "/dev/", "serial_number", "device_profiles"):
+            self.assertNotIn(value, serialized)
+
+        state.set_usb_status("missing")
+        export_data = await export(hass, entry)
+        self.assertEqual(export_data["usb"]["status"], "missing")
+        self.assertTrue(all(u["status"] == "adapter_unavailable" for u in export_data["radio"]["caissons"]))
+        self.assertEqual(export_data["last_confirmed_switch_command"]["age_seconds"], 45)
+
+    def test_waiting_status_uses_current_connection_and_expires_without_radio(self):
+        state = diag.DiagnosticState()
+        state.radio_received["device"] = 20
+        state.set_usb_status("connected", 100)
+        self.assertEqual(state.as_dict(105, ["device"])["radio"]["caissons"], [
+            {"status": "waiting", "last_reception_age_seconds": 85}
+        ])
+        self.assertEqual(state.as_dict(220, ["device"])["radio"]["caissons"], [
+            {"status": "silent", "last_reception_age_seconds": 200}
+        ])
+
+    def test_only_decoded_purevent_radio_updates_reception_age(self):
+        dispatch = load_handler(
+            "dongle.py", "_dispatch_received_packet", "EnOceanDongle",
+            SIGNAL_RECEIVE_MESSAGE="rx", dispatcher_send=Mock(),
+        )
+        state = diag.DiagnosticState()
+        dongle = SimpleNamespace(
+            _closing=False, _is_purevent_unit=Mock(return_value=False),
+            diagnostics=state, _purevent_controls={}, hass=object(),
+        )
+        packet = parse_msc("D1 07 92 08 00 64 4B 22 02 03")
+        dispatch(dongle, packet, 100)
+        self.assertEqual(state.radio_received, {})
+        dongle._is_purevent_unit.return_value = True
+        dispatch(dongle, packet, 110)
+        self.assertEqual(list(state.radio_received.values()), [110])
+        packet.parsed.clear()
+        dispatch(dongle, packet, 130)
+        self.assertEqual(list(state.radio_received.values()), [110])
+
+
+class MappingTests(unittest.TestCase):
+    def test_volume_is_diagnostic_and_modulation_is_percent(self):
+        mapping = yaml.safe_load((COMPONENT / "eep_platform_mapping.yaml").read_text())
+        self.assertEqual(set(mapping), {pv.PUREVENT_RORG})
+        entities = {e["name"]: e for e in mapping[pv.PUREVENT_RORG][1][0]["entities"]}
+        self.assertEqual(entities["VVENT"]["config"]["entity_category"], "diagnostic")
+        self.assertEqual(entities["PCHAUFF"]["config"]["unit"], "%")
+        self.assertEqual(entities["DEBAS"]["config"]["unit"], "m³/h")
+        self.assertIn(0, mapping[pv.PUREVENT_RORG])
+
+    def test_actual_inference_does_not_expose_measured_watts(self):
+        infer = load_function("eep_devices.py", "_auto_detect_entity_properties", SensorStateClass=SimpleNamespace(MEASUREMENT="measurement"))
+        field = SimpleNamespace(rorg=pv.PUREVENT_RORG, data_field="PCHAUFF", description="Puissance chauffage", device_class="power", unit="W", state_class=None)
+        infer(field)
+        self.assertIsNone(field.device_class)
+        self.assertEqual(field.unit, "%")
+        self.assertEqual(field.state_class, "measurement")
+
+
+class DashboardTests(unittest.TestCase):
+    def test_id_validation(self):
+        for value in ("AABBCCDD", "AA:BB:CC:DD", "aa_bb_cc_dd", "AA-BB-CC-DD"):
+            self.assertEqual(dashboard.normalize_radio_id(value), "aa_bb_cc_dd")
+        for value in ("AABBCC", "AABBCCDDEE", "AA:BB_CC:DD", "GGHHIIJJ", "../../file"):
+            with self.assertRaises(ValueError):
+                dashboard.normalize_radio_id(value)
+
+    def test_both_templates_render_without_tokens(self):
+        for path in (ROOT / "examples").glob("*.template.json"):
+            with self.subTest(path=path.name):
+                result = dashboard.render(json.loads(path.read_text()), "AABBCCDD", "11223344")
+                text = json.dumps(result)
+                self.assertNotIn("__VMI_ID__", text)
+                self.assertNotIn("__ASSISTANT_ID__", text)
+                self.assertIn("enocean_aa_bb_cc_dd_", text)
+                self.assertIn("enocean_11_22_33_44_", text)
+
+    def test_same_id_is_rejected(self):
+        with self.assertRaises(ValueError):
+            dashboard.render({}, "AABBCCDD", "AA:BB:CC:DD")
+
+
+if __name__ == "__main__":
+    unittest.main()

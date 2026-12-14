@@ -1,0 +1,16 @@
+HA-VMI_Purevent_EnOcean
+
+This distribution contains software derived from pledou/ha-enocean,
+EnOcean Extended, commit 98137827a4b72d97c2fafa46778a1e9d393ff63d.
+Upstream repository: https://github.com/pledou/ha-enocean
+The upstream Apache License, Version 2.0 is retained as LICENSE.
+Existing upstream source notices are retained.
+
+Modified files and project additions are documented in docs/provenance.md.
+This project is maintained independently of the upstream authors.
+
+The separately installed enocean-extended Python dependency is not vendored.
+It retains its own upstream license.
+
+Product and project names are used to identify compatibility and provenance;
+no endorsement or affiliation is claimed.

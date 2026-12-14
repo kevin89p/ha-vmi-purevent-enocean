@@ -1,0 +1,66 @@
+{
+  "config": {
+    "abort": {
+      "invalid_dongle_path": "Invalid dongle path"
+    },
+    "error": {
+      "invalid_dongle_path": "No valid dongle found for this path"
+    },
+    "flow_title": "{name}",
+    "step": {
+      "detect": {
+        "data": {
+          "device": "Port de la clé EnOcean"
+        },
+        "data_description": {
+          "device": "Path to your EnOcean USB dongle."
+        },
+        "description": "Choisissez le port stable de votre clé TCM310. Une seule intégration doit ouvrir ce port. Activez ensuite le mode apprentissage pour associer le caisson."
+      },
+      "manual": {
+        "data": {
+          "device": "Port de la clé EnOcean"
+        },
+        "data_description": {
+          "device": "[%key:component::enocean::config::step::detect::data_description::device%]"
+        },
+        "description": "Choisissez le port stable de votre clé TCM310. Une seule intégration doit ouvrir ce port. Activez ensuite le mode apprentissage pour associer le caisson."
+      }
+    }
+  },
+  "selector": {
+    "devices": {
+      "options": {
+        "manual": "Custom path"
+      }
+    }
+  },
+  "title": "VMI Purevent EnOcean",
+  "options": {
+    "abort": {
+      "dashboard_link": "Ouvre l’assistant de création depuis la page de l’intégration."
+    },
+    "step": {
+      "init": {
+        "title": "Options Purevent",
+        "menu_options": {
+          "dashboard": "Créer le tableau de bord Purevent",
+          "radio": "Commandes radio expérimentales"
+        }
+      },
+      "dashboard": {
+        "title": "Tableau de bord Purevent",
+        "description": "[Ouvrir l’assistant de création]({dashboard_url}) et choisir ton caisson."
+      },
+      "radio": {
+        "title": "Commandes radio expérimentales",
+        "data": {
+          "purevent_experimental_commands": "Commandes radio expérimentales"
+        },
+        "data_description": {
+          "purevent_experimental_commands": "Autoriser les essais de surventilation, de débit fixe et de consigne Solar’R."
+        }
+      }
+    }
+  }
+}

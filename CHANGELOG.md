@@ -1,0 +1,73 @@
+# Historique
+
+## 0.1.0-beta.10 — 2026-12-05
+
+- Le graphique sur 24 h superpose les températures et le débit, avec un axe par unité, les valeurs actuelles et la consultation des mesures au survol ou au clavier. La carte est fournie avec l’intégration.
+- Les axes s’ajustent aux courbes visibles par paliers de 10° et 100 m³/h, avec prise en charge des températures négatives.
+- Le débit d’air se distingue des températures par un trait cyan en pointillés.
+- La température extérieure s’affiche en aire verte translucide.
+- L’autonomie du filtre affiche les jours estimés et une jauge du pourcentage restant. L’assistant de création permet de régler la durée de renouvellement utilisée pour l’estimation.
+- La durée de service s’affiche en années, mois et jours entiers dans la vue Entretien.
+- Les commandes de mode, dont Standby, demandent une confirmation radio et affichent le mode réellement rapporté par le caisson.
+- Le tableau de bord propose les trois débits de VMI+ et un réglage séparé de la durée du mode Vacances.
+- Le menu Boost propose cinq durées prédéfinies jusqu’au maximum de 200 minutes, ainsi que l’arrêt du Boost.
+- La carte Boost affiche le temps restant en heures et minutes, avec une estimation basée sur la durée demandée lorsque le caisson renvoie seulement l’état actif.
+- Le tableau de bord signale quand le dernier relevé d’état et de débit affiche encore Boost après sa désactivation.
+
+## 0.1.0-beta.9 — 2026-12-05
+
+- Ajout d’un assistant de création facultatif dans les options de l’intégration. Le tableau natif regroupe les commandes et mesures Purevent, les consignes, le filtre et la liaison EnOcean.
+- Ajout des graphiques débit et températures sur 24 h et chauffe sur 7 jours. Le graphique de chauffe accepte un capteur de puissance estimée ou utilise la modulation en pourcentage.
+- Les noms et les couleurs des sorties de chauffe suivent les emplacements signalés par le caisson. Le tableau masque la sonde d’entrée d’air quand il dispose déjà d’une mesure extérieure.
+
+## 0.1.0-beta.8 — 2026-12-05
+
+- Remise à zéro du compteur de trames invalides dès qu’une trame du même appareil est acceptée. La réinitialisation de la clé reste prévue après cinq trames invalides consécutives.
+
+## 0.1.0-beta.7 — 2026-12-05
+
+- Ajout du diagnostic Home Assistant pour le port USB, la réception du caisson et la dernière commande de surventilation ou de débit fixe.
+- Conservation en mémoire de la dernière commande confirmée et des âges de réception pendant les rechargements de l’intégration.
+- Export du bloc Purevent à partir de champs anonymisés. Les identifiants radio, chemins USB et trames brutes restent hors du fichier.
+
+## 0.1.0-beta.6 — 2026-12-05
+
+- Arrêt du lecteur EnOcean et libération du port série lors du rechargement de l’intégration.
+- Relance de l’intégration et nouvelles tentatives de connexion gérées par Home Assistant après la perte du port série. Les profils appairés sont relus à chaque chargement.
+
+## 0.1.0-beta.5 — 2026-12-05
+
+- Validation par champ des mesures de télémétrie Purevent. Une consigne de pression différentielle hors plage devient inconnue et la température extérieure, l’encrassement du filtre, le rapport cyclique et la durée de fonctionnement continuent de remonter si leurs valeurs sont valides.
+
+## 0.1.0-beta.4 — 2026-12-05
+
+- Le sélecteur Boost affiche une seule indication « Actif (temps restant inconnu) » quand le caisson la signale. Cet état ne déclenche aucune écriture radio.
+- Les commandes de durée et d’arrêt conservent leurs libellés historiques. L’état affiché est mis à jour à réception du caisson.
+- La carte Boost distingue l’état de la commande et le mode de fonctionnement signalé par le caisson.
+
+## 0.1.0-beta.3 — 2026-12-05
+
+- Actualisation automatique lorsque le dernier état de surventilation ou de débit fixe est trop ancien.
+- Attente du retour radio confirmant la modification et le reste du champ de fonctions. Message distinct si le caisson ne répond pas à l’actualisation ou à la commande.
+- Documentation des essais aller-retour réalisés sur une Purevent Hydro’R Smart avec la bêta 2.
+
+## 0.1.0-beta.2 — 2026-12-04
+
+- Ajout de commandes MSC expérimentales pour la surventilation, le débit fixe et la consigne Solar’R. Activation dans les options de l’intégration.
+- Effacement des températures et humidités des sondes déclarées absentes.
+- Affichage de la version logicielle radio courte et des codes matériels bruts.
+- Exemple de capteur de puissance électrique estimée à partir de la modulation et de la puissance nominale des résistances.
+
+## 0.1.0-beta.1 — 2026-12-04
+
+- Création d’une distribution centrée sur la Purevent et son Assistant, à partir du socle EnOcean Extended essayé sur matériel.
+- Conservation du domaine `enocean` et des identifiants d’entités historiques.
+- Réduction du mapping YAML aux profils MSC Ventilairsec.
+- Ajout du code numérique de saison `code_saison` ; un code invalide devient `null`.
+- Correction de l’unité de modulation de chauffe : pourcentage, pas watts mesurés.
+- Correction de la catégorie du capteur VVENT : diagnostic au lieu de configuration.
+- Lecture des états SURV/DEBF sans exiger de canal VLD ; blocage du fallback d’écriture VLD pour ces champs MSC.
+- Journal des paquets UTE ramené au niveau debug.
+- Modèles de tableau de bord anonymisés, documentation et tests hors ligne.
+
+La bêta 1 a été préparée à partir des essais du composant historique.

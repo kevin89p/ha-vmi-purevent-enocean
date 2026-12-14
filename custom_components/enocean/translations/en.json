@@ -1,0 +1,66 @@
+{
+  "config": {
+    "abort": {
+      "invalid_dongle_path": "Invalid dongle path"
+    },
+    "error": {
+      "invalid_dongle_path": "No valid dongle found for this path"
+    },
+    "flow_title": "{name}",
+    "step": {
+      "detect": {
+        "data": {
+          "device": "USB dongle"
+        },
+        "data_description": {
+          "device": "Path to your EnOcean USB dongle."
+        },
+        "description": "Select your EnOcean USB dongle."
+      },
+      "manual": {
+        "data": {
+          "device": "USB dongle"
+        },
+        "data_description": {
+          "device": "Path to your EnOcean USB dongle."
+        },
+        "description": "Enter the path to your EnOcean USB dongle."
+      }
+    }
+  },
+  "selector": {
+    "devices": {
+      "options": {
+        "manual": "Custom path"
+      }
+    }
+  },
+  "title": "VMI Purevent EnOcean",
+  "options": {
+    "abort": {
+      "dashboard_link": "Open dashboard setup from the integration page."
+    },
+    "step": {
+      "init": {
+        "title": "Purevent options",
+        "menu_options": {
+          "dashboard": "Create the Purevent dashboard",
+          "radio": "Experimental radio commands"
+        }
+      },
+      "dashboard": {
+        "title": "Purevent dashboard",
+        "description": "[Open the dashboard setup]({dashboard_url}) and select your unit."
+      },
+      "radio": {
+        "title": "Experimental radio commands",
+        "data": {
+          "purevent_experimental_commands": "Experimental radio commands"
+        },
+        "data_description": {
+          "purevent_experimental_commands": "Enable testing for overventilation, fixed airflow and the Solar’R setpoint."
+        }
+      }
+    }
+  }
+}

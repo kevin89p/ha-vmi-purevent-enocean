@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title desc">
+  <title id="title">Tableau de bord VMI Purevent EnOcean</title>
+  <desc id="desc">Maquette illustrative à valeurs fictives, reprenant le tableau de bord deux colonnes du projet. Pilotage à gauche et graphiques à droite.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#081226"/><stop offset=".55" stop-color="#201b43"/><stop offset="1" stop-color="#401a36"/></linearGradient>
+    <linearGradient id="area" x2="0" y2="1"><stop stop-color="#53c5f7" stop-opacity=".35"/><stop offset="1" stop-color="#53c5f7" stop-opacity="0"/></linearGradient>
+    <style>text{font-family:system-ui,-apple-system,Segoe UI,sans-serif;fill:#edf3ff}.muted{fill:#aebbd2}.card{fill:#ffffff;fill-opacity:.055;stroke:#ffffff;stroke-opacity:.12}.label{font-size:15px;fill:#b8c5dc}.value{font-size:27px;font-weight:600}.small{font-size:12px;fill:#aebbd2}.grid{stroke:#ffffff;stroke-opacity:.07}</style>
+  </defs>
+  <rect width="1440" height="920" rx="24" fill="url(#bg)"/>
+  <text x="52" y="60" font-size="29" font-weight="650">VMI Purevent</text>
+  <text x="52" y="88" font-size="15" class="muted">Ventilation locale · EnOcean · Home Assistant</text>
+  <rect x="1105" y="34" width="280" height="38" rx="19" fill="#ffffff" fill-opacity=".07"/>
+  <text x="1127" y="58" font-size="13" class="muted">MAQUETTE · DONNÉES FICTIVES</text>
+  <g font-size="14"><rect x="52" y="112" width="212" height="34" rx="17" fill="#4caf50" fill-opacity=".16"/><text x="70" y="134">●  Fonctionnement normal</text><rect x="280" y="112" width="145" height="34" rx="17" fill="#4fc3f7" fill-opacity=".13"/><text x="300" y="134">Débit  160 m³/h</text><rect x="442" y="112" width="130" height="34" rx="17" fill="#ffb74d" fill-opacity=".12"/><text x="461" y="134">Extérieur  8 °C</text></g>
+  <text x="52" y="190" font-size="21" font-weight="600">Pilotage</text><text x="750" y="190" font-size="21" font-weight="600">Air &amp; fonctionnement</text>
+  <rect class="card" x="52" y="210" width="638" height="91" rx="20"/>
+  <circle cx="99" cy="254" r="24" fill="#4fc3f7" fill-opacity=".16"/><text x="83" y="265" font-size="29" fill="#4fc3f7">✳</text>
+  <text x="144" y="247" font-size="20" font-weight="600">Mode de ventilation</text><text x="144" y="275" font-size="15" class="muted">Éco · confirmation par le caisson</text>
+  <g><rect x="52" y="316" width="202" height="103" rx="18" fill="#4caf50" fill-opacity=".13" stroke="#4caf50" stroke-opacity=".4"/><rect class="card" x="270" y="316" width="202" height="103" rx="18"/><rect class="card" x="488" y="316" width="202" height="103" rx="18"/><text x="126" y="359" font-size="25">❧</text><text x="127" y="391" font-size="16">Éco</text><text x="346" y="359" font-size="25">✳</text><text x="333" y="391" font-size="16">Standard</text><text x="565" y="359" font-size="25">✳</text><text x="558" y="391" font-size="16">Confort</text></g>
+  <rect class="card" x="52" y="436" width="310" height="105" rx="18"/><text x="78" y="468" class="label">Boost</text><text x="78" y="506" class="value">Inactif</text><rect class="card" x="380" y="436" width="310" height="105" rx="18"/><text x="407" y="468" class="label">Vacances</text><text x="407" y="506" class="value">Inactif</text>
+  <rect class="card" x="52" y="558" width="638" height="142" rx="20"/><text x="78" y="591" font-size="18" font-weight="600">Assistant · intérieur</text><text x="78" y="625" class="label">Température</text><text x="78" y="665" class="value">21,0 °C</text><text x="380" y="625" class="label">Humidité</text><text x="380" y="665" class="value">45 %</text>
+  <rect class="card" x="52" y="717" width="310" height="120" rx="18"/><text x="78" y="750" class="label">Encrassement du filtre</text><text x="78" y="794" class="value">25 %</text><rect class="card" x="380" y="717" width="310" height="120" rx="18"/><text x="407" y="750" class="label">Modulation de chauffe</text><text x="407" y="794" class="value">10 %</text>
+  <rect class="card" x="730" y="210" width="657" height="304" rx="20"/><text x="756" y="246" font-size="18" font-weight="600">Températures · 24 h</text><text x="756" y="276" class="label">Extérieur · Intérieur · Boucle d’eau · Résistances</text>
+  <path class="grid" d="M758 316H1360M758 366H1360M758 416H1360M758 466H1360"/>
+  <path d="M758 440C820 438 830 412 886 421S990 450 1040 435S1170 365 1230 387S1310 420 1360 407" fill="none" stroke="#ffb74d" stroke-width="3"/>
+  <path d="M758 345C840 352 910 338 987 343S1110 348 1200 344S1290 341 1360 345" fill="none" stroke="#81c784" stroke-width="3"/>
+  <path d="M758 330C850 339 880 312 960 318S1090 342 1170 325S1290 315 1360 322" fill="none" stroke="#ba8de8" stroke-width="3"/>
+  <path d="M758 384C830 390 900 363 970 374S1100 396 1190 368S1290 374 1360 358" fill="none" stroke="#ef807a" stroke-width="3"/>
+  <text x="758" y="493" class="small">00 h</text><text x="1038" y="493" class="small">12 h</text><text x="1327" y="493" class="small">24 h</text>
+  <rect class="card" x="730" y="532" width="657" height="305" rx="20"/><text x="756" y="568" font-size="18" font-weight="600">Débit d’air · 24 h</text><text x="756" y="616" font-size="35" font-weight="600">160 <tspan class="label">m³/h</tspan></text><path class="grid" d="M758 654H1360M758 704H1360M758 754H1360"/>
+  <path d="M758 744L818 744L818 713L945 713L945 728L1040 728L1040 685L1180 685L1180 715L1270 715L1270 704L1360 704L1360 780L758 780Z" fill="url(#area)"/>
+  <path d="M758 744L818 744L818 713L945 713L945 728L1040 728L1040 685L1180 685L1180 715L1270 715L1270 704L1360 704" fill="none" stroke="#53c5f7" stroke-width="3"/>
+  <text x="758" y="811" class="small">00 h</text><text x="1038" y="811" class="small">12 h</text><text x="1327" y="811" class="small">24 h</text>
+  <text x="52" y="882" class="small">Projet communautaire indépendant · Maquette de présentation ; les noms, mesures et fonctions affichés sont illustratifs.</text>
+</svg>

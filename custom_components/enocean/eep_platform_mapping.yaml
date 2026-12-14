@@ -1,0 +1,183 @@
+# Modified for HA-VMI_Purevent_EnOcean; see docs/provenance.md.
+# Profils MSC Ventilairsec uniquement ; transport générique hérité d’EnOcean Extended.
+856185:
+  1:
+    0:
+      entities:
+      - component: select
+        name: TEMPCELEC
+        config:
+          command_template: '{"MSC":"1","CMD":"0","TEMPEL":{{value}},"COMMAND":"1","send":"clear"}'
+      - component: number
+        name: TEMPMSOUFFL
+        config:
+          mode: box
+          unit: °C
+          command_template: '{"MSC":"1","CMD":"0","TEMPSOUF":{{value}},"COMMAND":"1","send":"clear"}'
+      - component: select
+        name: TEMPCHYDROR
+        config:
+          command_template: '{"MSC":"1","CMD":"0","TEMPHYD":{{value}},"COMMAND":"1","send":"clear"}'
+      - component: select
+        name: TEMPCSOLAR
+      - component: switch
+        name: SURV
+        config:
+          entity_category: config
+      - component: switch
+        name: DEBF
+        config:
+          entity_category: config
+      - component: select
+        name: BOOS
+      - component: select
+        name: VAC
+        config:
+          command_template: '{"MSC":"1","CMD":"0","VACS":{{value}}, "COMMAND":"1","send":"clear"}'
+      - component: sensor
+        name: ETATS
+      - component: sensor
+        name: SAIS
+      - component: sensor
+        name: BYP
+      - component: sensor
+        name: LOC
+      - component: sensor
+        name: PROFAPP
+      - component: sensor
+        name: CVTIM
+        config:
+          entity_category: diagnostic
+      - component: select
+        name: POS0
+        config:
+          entity_category: config
+      - component: select
+        name: POS1
+        config:
+          entity_category: config
+      - component: select
+        name: POS2
+        config:
+          entity_category: config
+      - component: select
+        name: POS3
+        config:
+          entity_category: config
+      - component: select
+        name: POS4
+        config:
+          entity_category: config
+      - component: select
+        name: POSBY1
+        config:
+          entity_category: config
+      - component: select
+        name: POSBY2
+        config:
+          entity_category: config
+      - component: select
+        name: POSBY3
+        config:
+          entity_category: config
+      - component: sensor
+        name: OUVBY1
+      - component: sensor
+        name: OUVBY2
+      - component: sensor
+        name: OUVBY3
+      - component: sensor
+        name: TYPCAI
+        config:
+          entity_category: diagnostic
+      - component: sensor
+        name: VLOG
+        config:
+          entity_category: diagnostic
+      - component: sensor
+        name: VELEC
+        config:
+          entity_category: diagnostic
+      - component: sensor
+        name: VVENT
+        config:
+          entity_category: diagnostic
+          unit: m³
+          icon: mdi:fan
+      - component: sensor
+        name: JINST
+        description: Installation day
+        config:
+          entity_category: diagnostic
+      - component: sensor
+        name: MINST
+        description: Installation month
+        config:
+          entity_category: diagnostic
+      - component: sensor
+        name: AINST
+        description: Installation year (offset from 2000)
+        config:
+          entity_category: diagnostic
+      - component: select
+        name: MF
+      - component: sensor
+        name: CVITM
+      - component: sensor
+        name: PIECEAPP
+      - component: sensor
+        name: CPDIFF
+      - component: sensor
+        name: LAST_DATA_RECEIVED
+        config:
+          device_class: timestamp
+          entity_category: diagnostic
+          icon: mdi:clock-outline
+      - component: button
+        name: REFRESH_DATA
+        config:
+          command_template: '{"MSC":"1","CMD":"0","COMMAND":"1"}'
+          entity_category: diagnostic
+          icon: mdi:refresh
+      - component: sensor
+        name: PCHAUFF
+        config:
+          unit: '%'
+          icon: mdi:radiator
+      - component: sensor
+        name: DEBAS
+        config:
+          unit: m³/h
+          state_class: measurement
+          icon: mdi:weather-windy
+      - component: sensor
+        name: IEFIL
+        config:
+          unit: '%'
+          icon: mdi:air-filter
+      - component: sensor
+        name: RCBEAU
+        config:
+          unit: '%'
+          icon: mdi:water-percent
+  0:
+    0:
+      entities:
+      - component: sensor
+        name: TEMP
+        config:
+          unit: °C
+          device_class: temperature
+          state_class: measurement
+      - component: sensor
+        name: HUM
+        config:
+          unit: '%'
+          device_class: humidity
+          state_class: measurement
+      - component: sensor
+        name: Batt
+        config:
+          unit: '%'
+          device_class: battery
+          entity_category: diagnostic

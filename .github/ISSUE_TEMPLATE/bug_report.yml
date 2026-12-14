@@ -1,0 +1,33 @@
+name: Problème de fonctionnement
+description: Décrire un problème Purevent avec des éléments anonymisés
+title: "[Purevent] "
+body:
+  - type: markdown
+    attributes:
+      value: "Retirez les numéros de série, adresses radio, Base ID, chemins USB complets et secrets avant de publier."
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Home Assistant, intégration et firmware de la VMI
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Symptôme et reproduction
+      description: Comportement observé, comportement attendu, étapes pour reproduire
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Éléments anonymisés
+      description: Réponses radio utiles, différence entre état HA et état physique, tests déjà effectués
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Confidentialité
+      options:
+        - label: J’ai retiré mes identifiants, secrets et informations personnelles.
+          required: true
