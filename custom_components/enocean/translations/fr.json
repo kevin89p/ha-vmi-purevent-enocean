@@ -1,10 +1,10 @@
 {
   "config": {
     "abort": {
-      "invalid_dongle_path": "Invalid dongle path"
+      "invalid_dongle_path": "Chemin de clé invalide"
     },
     "error": {
-      "invalid_dongle_path": "No valid dongle found for this path"
+      "invalid_dongle_path": "Aucune clé EnOcean valide trouvée à ce chemin"
     },
     "flow_title": "{name}",
     "step": {
@@ -13,7 +13,7 @@
           "device": "Port de la clé EnOcean"
         },
         "data_description": {
-          "device": "Path to your EnOcean USB dongle."
+          "device": "Chemin vers votre clé USB EnOcean."
         },
         "description": "Choisissez le port stable de votre clé TCM310. Une seule intégration doit ouvrir ce port. Activez ensuite le mode apprentissage pour associer le caisson."
       },
@@ -31,26 +31,26 @@
   "selector": {
     "devices": {
       "options": {
-        "manual": "Custom path"
+        "manual": "Chemin personnalisé"
       }
     }
   },
   "title": "VMI Purevent EnOcean",
   "options": {
     "abort": {
-      "dashboard_link": "Ouvre l’assistant de création depuis la page de l’intégration."
+      "dashboard_link": "Ouvrez l’assistant de création depuis la page de l’intégration."
     },
     "step": {
       "init": {
         "title": "Options Purevent",
         "menu_options": {
-          "dashboard": "Créer le tableau de bord Purevent",
+          "dashboard": "Créer ou mettre à jour le tableau de bord Purevent",
           "radio": "Commandes radio expérimentales"
         }
       },
       "dashboard": {
         "title": "Tableau de bord Purevent",
-        "description": "[Ouvrir l’assistant de création]({dashboard_url}) et choisir ton caisson."
+        "description": "[Ouvrir l’assistant de tableau de bord]({dashboard_url}) et choisir votre caisson."
       },
       "radio": {
         "title": "Commandes radio expérimentales",

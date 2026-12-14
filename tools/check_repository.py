@@ -54,6 +54,10 @@ def main():
     manifest = json.loads((ROOT / "custom_components/enocean/manifest.json").read_text())
     if manifest["domain"] != "enocean" or manifest["requirements"] != ["enocean-extended==1.1.1"]:
         failures.append("Le domaine ou la dépendance diffère du socle documenté.")
+    const_text = (ROOT / "custom_components/enocean/const.py").read_text()
+    version_match = re.search(r'^INTEGRATION_VERSION\s*=\s*"([^"]+)"', const_text, re.MULTILINE)
+    if not version_match or version_match.group(1) != manifest["version"]:
+        failures.append("INTEGRATION_VERSION dans const.py ne correspond pas à manifest.json.")
     if failures:
         print("\n".join(failures), file=sys.stderr)
         return 1

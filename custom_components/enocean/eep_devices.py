@@ -977,6 +977,12 @@ def _create_entity_from_mapping(
     if config.get("mode"):
         entity.mode = config["mode"]
 
+    if config.get("suggested_display_precision") is not None:
+        with contextlib.suppress(ValueError, TypeError):
+            entity.suggested_display_precision = int(
+                config["suggested_display_precision"]
+            )
+
     if config.get("channel") is not None:
         with contextlib.suppress(ValueError, TypeError):
             channel_val = config["channel"]
@@ -1072,6 +1078,12 @@ def _apply_mapping_to_entity(
 
     if config.get("mode"):
         eep_entity.mode = config["mode"]
+
+    if config.get("suggested_display_precision") is not None:
+        with contextlib.suppress(ValueError, TypeError):
+            eep_entity.suggested_display_precision = int(
+                config["suggested_display_precision"]
+            )
 
     if config.get("channel") is not None:
         with contextlib.suppress(ValueError, TypeError):

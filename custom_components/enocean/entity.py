@@ -347,6 +347,28 @@ def format_device_id_hex_underscore(dev_id: list[int]) -> str:
     return "_".join(f"{byte:02x}" for byte in dev_id)
 
 
+def get_device_by_identifier(
+    device_registry: dr.DeviceRegistry,
+    identifier: tuple[str, str],
+    config_entry_id: str,
+) -> dr.DeviceEntry | None:
+    """Look up a device by identifier using the non-deprecated HA 2026+ API."""
+    if hasattr(device_registry, "async_get_device_by_identifier"):
+        return device_registry.async_get_device_by_identifier(
+            identifier, config_entry_id
+        )
+    return device_registry.async_get_device(identifiers={identifier})
+
+
+def device_belongs_to_entry(
+    device_entry: dr.DeviceEntry, config_entry_id: str
+) -> bool:
+    """Check whether a device entry belongs to the given config entry."""
+    if hasattr(device_entry, "config_entry_id"):
+        return device_entry.config_entry_id == config_entry_id
+    return config_entry_id in device_entry.config_entries
+
+
 class DynamicEnoceanEntity(EnOceanEntity):
     """Base class for dynamic EnOcean entities that use pre-parsed packet data.
 
@@ -490,8 +512,10 @@ async def async_create_entities_from_eep(
         return
 
     device_registry = dr.async_get(hass)
-    device_entry = device_registry.async_get_device(
-        identifiers={("enocean", format_device_id_hex_underscore(device_id))}
+    device_entry = get_device_by_identifier(
+        device_registry,
+        (DOMAIN, format_device_id_hex_underscore(device_id)),
+        config_entry.entry_id,
     )
     if not device_entry:
         LOGGER.warning(
@@ -500,7 +524,7 @@ async def async_create_entities_from_eep(
             platform_type,
         )
         return
-    if config_entry.entry_id not in device_entry.config_entries:
+    if not device_belongs_to_entry(device_entry, config_entry.entry_id):
         LOGGER.warning(
             "Config entry %s not in device config entries for %s",
             config_entry.entry_id,

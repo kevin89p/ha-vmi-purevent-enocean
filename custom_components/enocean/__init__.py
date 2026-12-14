@@ -23,7 +23,12 @@ from .const import DATA_ENOCEAN, DATA_PUREVENT_DIAGNOSTICS, DOMAIN, ENOCEAN_DONG
 from .diagnostic_state import DiagnosticState
 from .dongle import SIGNAL_DISCOVER_DEVICE, EnOceanDongle
 from .eep_devices import get_entities_for_device
-from .entity import format_device_id_hex, format_device_id_hex_underscore
+from .entity import (
+    device_belongs_to_entry,
+    format_device_id_hex,
+    format_device_id_hex_underscore,
+    get_device_by_identifier,
+)
 from .types import DiscoveryInfo, EEPEntityDef, EepProfile, EntityType
 
 # Registry for platform entity add callbacks
@@ -160,8 +165,10 @@ async def _async_setup_platforms(
 
         device_registry = dr.async_get(hass)
         # Check if device already exists in device registry
-        existing_device = device_registry.async_get_device(
-            identifiers={(DOMAIN, device_id_hex_underscore)}
+        existing_device = get_device_by_identifier(
+            device_registry,
+            (DOMAIN, device_id_hex_underscore),
+            config_entry.entry_id,
         )
 
         # Check if device already has entities created
@@ -399,7 +406,7 @@ async def async_remove_config_entry_device(
     The device will be re-discovered if it sends another packet.
     """
     # Check if device belongs to this config entry
-    if config_entry.entry_id not in device_entry.config_entries:
+    if not device_belongs_to_entry(device_entry, config_entry.entry_id):
         return False
 
     # Check if device is an EnOcean device (has correct identifier format)

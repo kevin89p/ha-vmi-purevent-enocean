@@ -4,28 +4,31 @@ const dashboardPath = "vmi-purevent";
 const dashboardTitle = "VMI Purevent";
 const messages = {
   fr: {
-    title: "Créer le tableau de bord Purevent",
-    intro: "Choisis le caisson et, si tu en as un, son Assistant. Home Assistant ajoutera le tableau de bord à la barre latérale.",
+    title: "Tableau de bord Purevent",
+    intro: "Choisissez le caisson et, si vous en avez un, son Assistant. Home Assistant ajoutera le tableau de bord à la barre latérale.",
     unit: "Caisson Purevent",
     assistant: "Assistant VMI",
     noAssistant: "Sans Assistant",
     power: "Capteur de chauffe estimée (facultatif)",
     noPower: "Tracer la modulation en %",
-    powerHelp: "Sélectionne uniquement le capteur en watts configuré pour estimer la puissance de cette VMI.",
+    powerHelp: "Sélectionnez uniquement le capteur en watts configuré pour estimer la puissance de cette VMI.",
     filterInterval: "Durée de renouvellement du filtre (jours)",
-    filterHelp: "Reprends la durée configurée sur la VMI. Pour 12 mois, garde 365 jours.",
+    filterHelp: "Reprenez la durée configurée sur la VMI. Pour 12 mois, gardez 365 jours.",
     create: "Créer le tableau de bord",
+    update: "Mettre à jour le tableau existant",
+    updating: "Mise à jour du tableau de bord…",
+    updated: "Le tableau de bord a été mis à jour.",
     open: "Ouvrir le tableau de bord",
     loading: "Recherche des appareils…",
     saving: "Création du tableau de bord…",
-    empty: "Associe d’abord une VMI Purevent à l’intégration, puis recharge cette page.",
+    empty: "Associez d’abord une VMI Purevent à l’intégration, puis rechargez cette page.",
     created: "Le tableau de bord a été créé.",
-    existing: "Ce caisson a déjà un tableau de bord Purevent.",
-    error: "L’opération a échoué. Vérifie la connexion à Home Assistant et réessaie.",
+    existing: "Ce caisson a déjà un tableau de bord Purevent. Vous pouvez l’ouvrir ou remplacer sa configuration par la dernière version.",
+    error: "L’opération a échoué. Vérifiez la connexion à Home Assistant et réessayez.",
     manage: "Paramètres des tableaux de bord",
   },
   en: {
-    title: "Create the Purevent dashboard",
+    title: "Purevent dashboard",
     intro: "Choose your unit and its Assistant sensor if you have one. Home Assistant will add the dashboard to the sidebar.",
     unit: "Purevent unit",
     assistant: "VMI Assistant",
@@ -36,12 +39,15 @@ const messages = {
     filterInterval: "Filter replacement interval (days)",
     filterHelp: "Use the interval configured on the unit. For 12 months, keep 365 days.",
     create: "Create dashboard",
+    update: "Update existing dashboard",
+    updating: "Updating the dashboard…",
+    updated: "The dashboard was updated.",
     open: "Open dashboard",
     loading: "Looking for devices…",
     saving: "Creating the dashboard…",
     empty: "Pair a Purevent unit with the integration first, then reload this page.",
     created: "The dashboard was created.",
-    existing: "This unit already has a Purevent dashboard.",
+    existing: "This unit already has a Purevent dashboard. You can open it or replace its configuration with the latest layout.",
     error: "The operation failed. Check your connection to Home Assistant and try again.",
     manage: "Dashboard settings",
   },
@@ -53,6 +59,7 @@ class PureventDashboardSetup extends HTMLElement {
     if (!this.shadowRoot) {
       this.french = Boolean(hass.language?.startsWith("fr"));
       this.strings = messages[this.french ? "fr" : "en"];
+      this.pendingUpdate = null;
       this.render();
       this.loadDevices();
     }
@@ -82,9 +89,14 @@ class PureventDashboardSetup extends HTMLElement {
         button, #dashboard { min-height: 44px; width: fit-content; box-sizing: border-box;
           padding: 10px 16px; border: 0; border-radius: 10px; font: inherit; font-weight: 650;
           background: #136686; color: #fff; cursor: pointer; }
+        button.secondary {
+          background: transparent; color: var(--primary-color);
+          border: 1px solid var(--primary-color);
+        }
         button:disabled { opacity: .56; cursor: default; }
         a { color: var(--primary-color); }
-        #dashboard { display: inline-flex; align-items: center; text-decoration: none; margin-block: 12px; }
+        .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-block: 12px; }
+        #dashboard { display: inline-flex; align-items: center; text-decoration: none; }
         #manage { display: block; width: fit-content; margin-block: 12px; }
         [hidden] { display: none !important; }
       </style>
@@ -98,16 +110,23 @@ class PureventDashboardSetup extends HTMLElement {
           <button type="submit">${t.create}</button>
         </form>
         <p id="status" role="status">${t.loading}</p>
-        <a id="dashboard" hidden>${t.open}</a>
+        <div class="actions">
+          <a id="dashboard" hidden>${t.open}</a>
+          <button id="update" class="secondary" type="button" hidden>${t.update}</button>
+        </div>
         <a id="manage" href="/config/lovelace/dashboards" hidden>${t.manage}</a>
       </main>`;
     this.form = root.querySelector("form");
     this.status = root.querySelector("#status");
     this.dashboard = root.querySelector("#dashboard");
+    this.updateButton = root.querySelector("#update");
     this.manage = root.querySelector("#manage");
     this.form.addEventListener("submit", (event) => {
       event.preventDefault();
       this.install();
+    });
+    this.updateButton.addEventListener("click", () => {
+      this.applyUpdate();
     });
   }
 
@@ -144,10 +163,12 @@ class PureventDashboardSetup extends HTMLElement {
   }
 
   async install() {
-    const button = this.form.querySelector("button");
+    const button = this.form.querySelector("button[type=submit]");
     if (button.disabled) return;
     button.disabled = true;
+    this.pendingUpdate = null;
     this.dashboard.hidden = true;
+    this.updateButton.hidden = true;
     this.manage.hidden = true;
     this.status.textContent = this.strings.saving;
     try {
@@ -166,11 +187,36 @@ class PureventDashboardSetup extends HTMLElement {
       this.status.textContent = this.strings[outcome.existing ? "existing" : "created"];
       this.dashboard.href = `/${outcome.path}`;
       this.dashboard.hidden = false;
+      if (outcome.existing) {
+        this.pendingUpdate = { url_path: outcome.path, config };
+        this.updateButton.hidden = false;
+      }
     } catch {
       this.status.textContent = this.strings.error;
     } finally {
       this.manage.hidden = false;
       button.disabled = false;
+    }
+  }
+
+  async applyUpdate() {
+    if (!this.pendingUpdate || this.updateButton.disabled) return;
+    const { url_path, config } = this.pendingUpdate;
+    this.updateButton.disabled = true;
+    this.status.textContent = this.strings.updating;
+    try {
+      await this.homeAssistant.callWS({
+        type: "lovelace/config/save",
+        url_path,
+        config,
+      });
+      this.pendingUpdate = null;
+      this.updateButton.hidden = true;
+      this.status.textContent = this.strings.updated;
+    } catch {
+      this.status.textContent = this.strings.error;
+    } finally {
+      this.updateButton.disabled = false;
     }
   }
 }

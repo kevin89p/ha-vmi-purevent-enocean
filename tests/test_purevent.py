@@ -212,6 +212,7 @@ class DashboardInstallationTests(unittest.TestCase):
         card, = (c for c in view["sections"][0]["cards"] if c["type"] != "heading")
         self.assertEqual(card["type"], "custom:purevent-service-age")
         self.assertEqual(card["entity"], "sensor.operating_days")
+        self.assertEqual(card["grid_options"], {"columns": 6, "rows": 1})
 
     def test_registry_preserves_renamed_ids_and_ignores_disabled_entities(self):
         device = SimpleNamespace(id="unit", identifiers={("enocean", "aa_bb_cc_dd")}, disabled_by=None)
@@ -1052,7 +1053,34 @@ class MappingTests(unittest.TestCase):
         self.assertEqual(entities["VVENT"]["config"]["entity_category"], "diagnostic")
         self.assertEqual(entities["PCHAUFF"]["config"]["unit"], "%")
         self.assertEqual(entities["DEBAS"]["config"]["unit"], "m³/h")
+        self.assertEqual(entities["IEFIL"]["config"]["suggested_display_precision"], 0)
+        self.assertEqual(entities["DFONC"]["config"]["suggested_display_precision"], 0)
         self.assertIn(0, mapping[pv.PUREVENT_RORG])
+        assistant = {e["name"]: e for e in mapping[pv.PUREVENT_RORG][0][0]["entities"]}
+        self.assertEqual(assistant["Batt"]["config"]["suggested_display_precision"], 0)
+        self.assertEqual(assistant["TEMP"]["config"]["suggested_display_precision"], 1)
+
+    def test_device_registry_helpers_prefer_non_deprecated_ha_apis(self):
+        get_device = load_function("entity.py", "get_device_by_identifier")
+        belongs = load_function("entity.py", "device_belongs_to_entry")
+
+        modern_registry = SimpleNamespace(
+            async_get_device_by_identifier=Mock(return_value="dev-modern"),
+            async_get_device=Mock(side_effect=AssertionError("deprecated API called")),
+        )
+        self.assertEqual(get_device(modern_registry, ("enocean", "04_23_1c_dc"), "entry-1"), "dev-modern")
+        modern_registry.async_get_device_by_identifier.assert_called_once_with(("enocean", "04_23_1c_dc"), "entry-1")
+
+        legacy_registry = SimpleNamespace(async_get_device=Mock(return_value="dev-legacy"))
+        self.assertEqual(get_device(legacy_registry, ("enocean", "04_23_1c_dc"), "entry-1"), "dev-legacy")
+
+        modern_device = SimpleNamespace(config_entry_id="entry-1")
+        self.assertTrue(belongs(modern_device, "entry-1"))
+        self.assertFalse(belongs(modern_device, "entry-2"))
+
+        legacy_device = SimpleNamespace(config_entries={"entry-1"})
+        self.assertTrue(belongs(legacy_device, "entry-1"))
+        self.assertFalse(belongs(legacy_device, "entry-2"))
 
     def test_actual_inference_does_not_expose_measured_watts(self):
         infer = load_function("eep_devices.py", "_auto_detect_entity_properties", SensorStateClass=SimpleNamespace(MEASUREMENT="measurement"))

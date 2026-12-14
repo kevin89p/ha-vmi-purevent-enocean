@@ -440,14 +440,47 @@ class PureventHistoryChart extends HTMLElement {
 if (!customElements.get(tag)) customElements.define(tag, PureventHistoryChart);
 
 function filterLife(dirtState, weeksState, replacementDays) {
-  const dirt = numberState(dirtState);
-  const weeks = numberState(weeksState);
+  const rawDirt = numberState(dirtState);
+  const dirt = rawDirt !== null && rawDirt >= 0 && rawDirt <= 100 ? Math.round(rawDirt) : null;
+  const rawWeeks = numberState(weeksState);
+  const weeks = Number.isInteger(rawWeeks) && rawWeeks >= 0 && rawWeeks <= 255 ? rawWeeks : null;
   return {
-    remaining: dirt !== null && dirt >= 0 && dirt <= 100 ? Math.round(100 - dirt) : null,
+    dirt,
+    remaining: dirt !== null ? 100 - dirt : null,
+    weeks,
     // The timer is reported in whole weeks. Use the middle day of the current week.
-    days: Number.isInteger(weeks) && weeks >= 0 && weeks <= 255
-      ? Math.max(0, replacementDays - 7 * weeks - 3)
-      : null,
+    days: weeks !== null ? Math.max(0, replacementDays - 7 * weeks - 3) : null,
+  };
+}
+
+function filterStatus(remaining, days, french) {
+  if (remaining === null && days === null) {
+    return {
+      level: "missing",
+      color: "var(--secondary-text-color, #888)",
+      label: french ? "Indisponible" : "Unavailable",
+    };
+  }
+  const critical = remaining !== null ? remaining < 15 : days <= 30;
+  if (critical) {
+    return {
+      level: "critical",
+      color: "#e04f44",
+      label: french ? "À remplacer bientôt" : "Replace soon",
+    };
+  }
+  const warning = remaining !== null ? remaining < 40 : days <= 90;
+  if (warning) {
+    return {
+      level: "warning",
+      color: "#f0a21c",
+      label: french ? "À prévoir" : "Plan replacement",
+    };
+  }
+  return {
+    level: "ok",
+    color: "#3aa76d",
+    label: french ? "Bon état" : "Good condition",
   };
 }
 
@@ -462,57 +495,185 @@ class PureventFilterAutonomy extends HTMLElement {
     const root = this.shadowRoot ?? this.attachShadow({ mode: "open" });
     root.innerHTML = `
       <style>
-        ha-card { display: grid; box-sizing: border-box; gap: 12px; text-align: center;
-          padding: clamp(16px, 5%, 26px); }
-        h3, p { margin: 0; }
-        h3 { font-size: 1.15rem; line-height: 1.25; }
-        .days { color: var(--secondary-text-color); font-size: 1rem; }
-        .dial { position: relative; width: min(100%, 260px); aspect-ratio: 2 / 1;
-          margin: 8px auto 0; }
-        .arc { position: absolute; width: 100%; aspect-ratio: 1; border-radius: 50%;
-          background: conic-gradient(from 270deg, #d34338 0deg 27deg, #f3a515 27deg 72deg,
-            #469b47 72deg 180deg, transparent 180deg);
-          clip-path: inset(0 0 50%);
-          mask: radial-gradient(circle closest-side, transparent 73%, #000 74%); }
-        .dial.missing .arc { background: var(--divider-color, #8885); }
-        .marker { position: absolute; width: 12px; height: 12px; box-sizing: border-box;
-          border: 2px solid #182439; background: white; border-radius: 50%;
-          transform: translate(-50%, -50%); }
-        .value { position: absolute; inset: auto 0 1%; font-size: clamp(1.7rem, 8cqi, 3.2rem);
-          font-variant-numeric: tabular-nums; line-height: 1; }
-        .caption { color: var(--secondary-text-color); }
-        ha-icon, .compact-value { display: none; }
-        .compact { height: 100%; min-height: 50px; padding: 6px 10px; text-align: start;
-          grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; }
-        .compact ha-icon { display: block; color: var(--primary-color); --mdc-icon-size: 20px; }
-        .compact h3 { font-size: .9rem; }
-        .compact .summary { display: flex; flex-wrap: wrap; column-gap: .35em; }
-        .compact .days, .compact .compact-value { display: block; font-size: .75rem;
-          line-height: 1.25; color: var(--secondary-text-color); }
-        .compact .compact-value::before { content: '· '; }
-        .compact .dial, .compact .caption { display: none; }
-        .full { container-type: inline-size; }
-        .full .summary { margin-top: 8px; }
+        :host { display: block; height: 100%; min-width: 0; }
+        ha-card {
+          height: 100%; box-sizing: border-box; overflow: hidden;
+          --status-color: var(--secondary-text-color, #888);
+          --status-bg: color-mix(in srgb, var(--status-color) 16%, transparent);
+        }
+        .card-action {
+          display: block; width: 100%; height: 100%; box-sizing: border-box;
+          margin: 0; border: 0; background: none; color: inherit; font: inherit;
+          text-align: start; cursor: pointer;
+          border-radius: var(--ha-card-border-radius, 12px);
+          transition: background-color 140ms ease;
+        }
+        .card-action:hover { background: color-mix(in srgb, var(--primary-text-color) 4%, transparent); }
+        .card-action:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+        .icon-badge {
+          width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+          display: grid; place-items: center;
+          background: var(--status-bg); color: var(--status-color);
+        }
+        .icon-badge ha-icon { --mdc-icon-size: 20px; display: flex; }
+        .tabular { font-variant-numeric: tabular-nums; }
+
+        /* Full card (Entretien) */
+        .full .card-action { display: grid; gap: 12px; padding: clamp(14px, 4%, 20px); }
+        .full-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+        .full-heading { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .full-titles { min-width: 0; }
+        .full-title { display: block; font-size: 0.95rem; font-weight: 600; line-height: 1.25; }
+        .full-sub { display: block; font-size: 0.78rem; color: var(--secondary-text-color); line-height: 1.3; }
+        .status-pill {
+          flex-shrink: 0; padding: 3px 10px; border-radius: 999px;
+          font-size: 0.75rem; font-weight: 600; line-height: 1.3; white-space: nowrap;
+          background: var(--status-bg); color: var(--status-color);
+        }
+        .dial { width: min(100%, 248px); margin: 2px auto 0; }
+        .dial svg { display: block; width: 100%; height: auto; overflow: visible; }
+        .gauge-track { stroke: var(--divider-color, #8884); opacity: 0.55; }
+        .gauge-zone { opacity: 0.28; }
+        .gauge-active { stroke: var(--status-color); transition: stroke 200ms ease; }
+        .gauge-halo { fill: var(--status-color); opacity: 0.22; }
+        .gauge-dot {
+          fill: var(--card-background-color, var(--primary-background-color, #fff));
+          stroke: var(--status-color);
+        }
+        .gauge-value {
+          font-size: 34px; font-weight: 700; fill: var(--status-color);
+          font-variant-numeric: tabular-nums;
+        }
+        .gauge-caption { font-size: 12px; fill: var(--secondary-text-color); }
+        .metrics {
+          display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+          padding-top: 10px; border-top: 1px solid var(--divider-color, #8883);
+          text-align: center;
+        }
+        .metric { min-width: 0; padding-inline: 4px; }
+        .metric + .metric { border-inline-start: 1px solid var(--divider-color, #8883); }
+        .metric-value {
+          display: block; font-size: 0.92rem; font-weight: 650; line-height: 1.25;
+          font-variant-numeric: tabular-nums;
+        }
+        .metric-label {
+          display: block; font-size: 0.74rem; color: var(--secondary-text-color);
+          line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .full .compact-body { display: none; }
+
+        /* Compact card (Pilotage — aligned with HA tile cards) */
+        .compact .card-action {
+          display: flex; align-items: center; gap: 10px;
+          min-height: 56px; padding: 10px 12px;
+        }
+        .compact .full-header, .compact .dial, .compact .metrics { display: none; }
+        .compact-body { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; }
+        .compact-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+        .compact-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+        .compact-title {
+          font-size: 14px; font-weight: 500; line-height: 20px;
+          overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .compact-pct {
+          font-size: 12px; font-weight: 650; color: var(--status-color);
+          font-variant-numeric: tabular-nums; white-space: nowrap;
+        }
+        .compact-sub {
+          font-size: 12px; line-height: 16px; color: var(--secondary-text-color);
+          overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .compact-bar {
+          margin-top: 3px; height: 4px; width: 100%; border-radius: 999px;
+          background: color-mix(in srgb, var(--divider-color, #888) 45%, transparent);
+          overflow: hidden;
+        }
+        .compact-bar-fill {
+          height: 100%; border-radius: 999px; background: var(--status-color);
+          transition: width 200ms ease, background-color 200ms ease;
+        }
+        [hidden] { display: none !important; }
       </style>
       <ha-card class="${config.compact ? "compact" : "full"}">
-        <ha-icon icon="mdi:air-filter" aria-hidden="true"></ha-icon>
-        <div>
-          <h3></h3>
-          <p class="summary"><span class="days"></span><span class="compact-value"></span></p>
-        </div>
-        <div class="dial">
-          <div class="arc" aria-hidden="true"></div><span class="marker" aria-hidden="true" hidden></span>
-          <span class="value"></span>
-        </div>
-        <p class="caption"></p>
+        <button type="button" class="card-action">
+          <div class="full-header">
+            <div class="full-heading">
+              <span class="icon-badge"><ha-icon icon="mdi:air-filter" aria-hidden="true"></ha-icon></span>
+              <span class="full-titles">
+                <span class="full-title"></span>
+                <span class="full-sub"></span>
+              </span>
+            </div>
+            <span class="status-pill"></span>
+          </div>
+          <div class="dial">
+            <svg viewBox="0 0 220 124" aria-hidden="true">
+              <path class="gauge-track" d="M 22 108 A 88 88 0 0 1 198 108" fill="none" stroke-width="14" stroke-linecap="round" />
+              <path class="gauge-zone" d="M 22 108 A 88 88 0 0 1 31.6 68.1" fill="none" stroke="#e04f44" stroke-width="12" stroke-linecap="round" />
+              <path class="gauge-zone" d="M 35.8 60.5 A 88 88 0 0 1 82.8 24.3" fill="none" stroke="#f0a21c" stroke-width="12" stroke-linecap="round" />
+              <path class="gauge-zone" d="M 91.5 21.9 A 88 88 0 0 1 198 108" fill="none" stroke="#3aa76d" stroke-width="12" stroke-linecap="round" />
+              <path class="gauge-active" d="" fill="none" stroke-width="12" stroke-linecap="round" />
+              <circle class="gauge-halo" cx="22" cy="108" r="12" hidden />
+              <circle class="gauge-dot" cx="22" cy="108" r="6.5" stroke-width="3.5" hidden />
+              <text class="gauge-value" x="110" y="92" text-anchor="middle">—</text>
+              <text class="gauge-caption" x="110" y="111" text-anchor="middle"></text>
+            </svg>
+          </div>
+          <div class="metrics">
+            <div class="metric">
+              <span class="metric-value metric-days">—</span>
+              <span class="metric-label metric-date"></span>
+            </div>
+            <div class="metric">
+              <span class="metric-value metric-weeks">—</span>
+              <span class="metric-label metric-weeks-label"></span>
+            </div>
+            <div class="metric">
+              <span class="metric-value metric-dirt">—</span>
+              <span class="metric-label metric-dirt-label"></span>
+            </div>
+          </div>
+          <div class="compact-body">
+            <span class="icon-badge"><ha-icon icon="mdi:air-filter" aria-hidden="true"></ha-icon></span>
+            <span class="compact-text">
+              <span class="compact-top">
+                <span class="compact-title"></span>
+                <span class="compact-pct"></span>
+              </span>
+              <span class="compact-sub"></span>
+              <span class="compact-bar"><span class="compact-bar-fill"></span></span>
+            </span>
+          </div>
+        </button>
       </ha-card>`;
-    this.titleNode = root.querySelector("h3");
-    this.days = root.querySelector(".days");
-    this.dial = root.querySelector(".dial");
-    this.marker = root.querySelector(".marker");
-    this.value = root.querySelector(".value");
-    this.compactValue = root.querySelector(".compact-value");
-    this.caption = root.querySelector(".caption");
+    this.card = root.querySelector("ha-card");
+    this.actionButton = root.querySelector(".card-action");
+    this.fullTitle = root.querySelector(".full-title");
+    this.fullSub = root.querySelector(".full-sub");
+    this.statusPill = root.querySelector(".status-pill");
+    this.activeArc = root.querySelector(".gauge-active");
+    this.markerHalo = root.querySelector(".gauge-halo");
+    this.markerDot = root.querySelector(".gauge-dot");
+    this.value = root.querySelector(".gauge-value");
+    this.caption = root.querySelector(".gauge-caption");
+    this.metricDays = root.querySelector(".metric-days");
+    this.metricDate = root.querySelector(".metric-date");
+    this.metricWeeks = root.querySelector(".metric-weeks");
+    this.metricWeeksLabel = root.querySelector(".metric-weeks-label");
+    this.metricDirt = root.querySelector(".metric-dirt");
+    this.metricDirtLabel = root.querySelector(".metric-dirt-label");
+    this.compactTitle = root.querySelector(".compact-title");
+    this.compactPct = root.querySelector(".compact-pct");
+    this.compactSub = root.querySelector(".compact-sub");
+    this.compactBar = root.querySelector(".compact-bar");
+    this.compactBarFill = root.querySelector(".compact-bar-fill");
+    this.actionButton.addEventListener("click", () => {
+      const entityId = this.config.entity || this.config.maintenance_weeks;
+      if (!entityId) return;
+      this.dispatchEvent(new CustomEvent("hass-more-info", {
+        detail: { entityId }, bubbles: true, composed: true,
+      }));
+    });
     this.update();
   }
 
@@ -527,25 +688,81 @@ class PureventFilterAutonomy extends HTMLElement {
 
   update() {
     if (!this.config || !this.homeAssistant) return;
-    const { states, language } = this.homeAssistant;
+    const { states, language, config: haConfig } = this.homeAssistant;
     const { entity, maintenance_weeks, replacement_days } = this.config;
-    const { remaining, days } = filterLife(states[entity]?.state, states[maintenance_weeks]?.state, replacement_days);
-    const french = language?.startsWith("fr");
-    const caption = french ? "Filtre restant" : "Filter remaining";
+    const { dirt, remaining, weeks, days } = filterLife(
+      states[entity]?.state,
+      states[maintenance_weeks]?.state,
+      replacement_days,
+    );
+    const french = Boolean(language?.startsWith("fr"));
+    const status = filterStatus(remaining, days, french);
     const percent = remaining === null ? "—" : `${remaining}${french ? " " : ""}%`;
-    this.titleNode.textContent = french ? "Autonomie du filtre" : "Filter life";
-    this.days.textContent = days === null ? "—" : french
-      ? `${days} ${days === 1 ? "jour estimé" : "jours estimés"}`
-      : `${days} ${days === 1 ? "day" : "days"} estimated`;
+
+    this.card.style.setProperty("--status-color", status.color);
+    this.fullTitle.textContent = french ? "Autonomie du filtre" : "Filter life";
+    this.fullSub.textContent = french
+      ? `Renouvellement · cycle ${replacement_days} j`
+      : `Renewal · ${replacement_days}-day cycle`;
+    this.statusPill.textContent = status.label;
     this.value.textContent = percent;
-    this.compactValue.textContent = `${percent} ${french ? "restant" : "remaining"}`;
-    this.caption.textContent = caption;
-    this.dial.classList.toggle("missing", remaining === null);
-    this.marker.hidden = remaining === null;
-    if (remaining === null) return;
+    this.caption.textContent = french ? "Filtre restant" : "Filter remaining";
+
+    if (days === null) {
+      this.metricDays.textContent = "—";
+      this.metricDate.textContent = french ? "autonomie estimée" : "estimated left";
+    } else {
+      this.metricDays.textContent = french ? `${days} j` : `${days} d`;
+      if (days === 0) {
+        this.metricDate.textContent = french ? "Échéance atteinte" : "Due now";
+      } else {
+        const target = new Date(Date.now() + days * 86400000);
+        const dateFormat = new Intl.DateTimeFormat(language || (french ? "fr" : "en"), {
+          day: "numeric", month: "short", timeZone: haConfig?.time_zone,
+        });
+        this.metricDate.textContent = `~${dateFormat.format(target)}`;
+      }
+    }
+
+    this.metricWeeks.textContent = weeks === null ? "—" : french ? `${weeks} sem.` : `${weeks} wk`;
+    this.metricWeeksLabel.textContent = french ? "depuis entretien" : "since service";
+    this.metricDirt.textContent = dirt === null ? "—" : `${dirt}${french ? " " : ""}%`;
+    this.metricDirtLabel.textContent = french ? "encrassement" : "clogging";
+
+    this.compactTitle.textContent = french ? "Filtre" : "Filter";
+    this.compactPct.textContent = percent;
+    if (days !== null) {
+      const daysLabel = french ? `${days} j estimés` : `${days} d est.`;
+      this.compactSub.textContent = `${daysLabel} · ${status.label}`;
+    } else {
+      this.compactSub.textContent = status.label;
+    }
+    this.compactBar.hidden = remaining === null;
+    if (remaining !== null) {
+      this.compactBarFill.style.width = `${Math.max(remaining, 3)}%`;
+    }
+
+    const showMarker = remaining !== null;
+    this.markerHalo.hidden = !showMarker;
+    this.markerDot.hidden = !showMarker;
+    if (!showMarker) {
+      this.activeArc.setAttribute("d", "");
+      return;
+    }
+    const cx = 110;
+    const cy = 108;
+    const r = 88;
     const angle = Math.PI * remaining / 100;
-    this.marker.style.left = `${50 - 43.5 * Math.cos(angle)}%`;
-    this.marker.style.top = `${100 - 87 * Math.sin(angle)}%`;
+    const x = cx - r * Math.cos(angle);
+    const y = cy - r * Math.sin(angle);
+    this.activeArc.setAttribute(
+      "d",
+      remaining <= 0 ? "" : `M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)}`,
+    );
+    this.markerHalo.setAttribute("cx", x.toFixed(2));
+    this.markerHalo.setAttribute("cy", y.toFixed(2));
+    this.markerDot.setAttribute("cx", x.toFixed(2));
+    this.markerDot.setAttribute("cy", y.toFixed(2));
   }
 }
 
@@ -560,14 +777,31 @@ const serviceMonthStarts = Array.from({ length: 12 }, (_, month) => Math.round(m
 function formatServiceDuration(state, french) {
   const total = Math.floor(numberState(state) ?? NaN);
   if (!Number.isSafeInteger(total) || total < 0) return "—";
+  if (total === 0) return french ? "0 jour" : "0 days";
   const years = Math.floor(total / serviceYearDays);
   const yearRemainder = total % serviceYearDays;
   const months = serviceMonthStarts.findLastIndex((start) => start <= yearRemainder);
   const days = yearRemainder - serviceMonthStarts[months];
-  if (french) {
-    return `${years} ${years >= 2 ? "ans" : "an"} ${months} mois et ${days} ${days >= 2 ? "jours" : "jour"}`;
+  const parts = [];
+  if (years > 0) {
+    parts.push(french
+      ? `${years} ${years >= 2 ? "ans" : "an"}`
+      : `${years} ${years === 1 ? "year" : "years"}`);
   }
-  return `${years} ${years === 1 ? "year" : "years"} ${months} ${months === 1 ? "month" : "months"} and ${days} ${days === 1 ? "day" : "days"}`;
+  if (months > 0) {
+    parts.push(french
+      ? `${months} mois`
+      : `${months} ${months === 1 ? "month" : "months"}`);
+  }
+  if (days > 0) {
+    parts.push(french
+      ? `${days} ${days >= 2 ? "jours" : "jour"}`
+      : `${days} ${days === 1 ? "day" : "days"}`);
+  }
+  if (parts.length <= 1) return parts[0];
+  const conj = french ? " et " : " and ";
+  if (parts.length === 2) return `${parts[0]}${conj}${parts[1]}`;
+  return `${parts[0]}, ${parts[1]}${conj}${parts[2]}`;
 }
 
 class PureventServiceAge extends HTMLElement {
@@ -577,27 +811,44 @@ class PureventServiceAge extends HTMLElement {
     const root = this.shadowRoot ?? this.attachShadow({ mode: "open" });
     root.innerHTML = `
       <style>
-        button { display: grid; width: 100%; box-sizing: border-box; min-height: 54px;
-          grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 9px;
-          padding: 7px 10px; text-align: start; font: inherit; color: inherit; background: none;
-          border: 0; border-radius: var(--ha-card-border-radius, 12px); cursor: pointer; }
-        button:hover { background: var(--secondary-background-color, #8881); }
+        :host { display: block; height: 100%; min-width: 0; }
+        ha-card { height: 100%; box-sizing: border-box; overflow: hidden; }
+        button {
+          display: flex; width: 100%; height: 100%; box-sizing: border-box; min-height: 56px;
+          align-items: center; gap: 10px; padding: 10px 12px;
+          text-align: start; font: inherit; color: inherit; background: none;
+          border: 0; border-radius: var(--ha-card-border-radius, 12px); cursor: pointer;
+          transition: background-color 140ms ease;
+        }
+        button:hover { background: color-mix(in srgb, var(--primary-text-color) 4%, transparent); }
         button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
-        ha-icon { color: var(--primary-color); --mdc-icon-size: 20px; }
-        .label, .duration { display: block; }
-        .label { font-size: .9rem; font-weight: 600; line-height: 1.25; }
-        .duration { color: var(--secondary-text-color); font-size: .8rem; line-height: 1.3;
-          font-variant-numeric: tabular-nums; }
+        .icon-badge {
+          width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+          display: grid; place-items: center;
+          background: color-mix(in srgb, var(--purevent-teal, #39ae94) 18%, transparent);
+          color: var(--purevent-teal, #39ae94);
+        }
+        ha-icon { --mdc-icon-size: 20px; display: flex; }
+        .text { min-width: 0; flex: 1; display: grid; gap: 2px; }
+        .label, .duration {
+          display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .label { font-size: 14px; font-weight: 500; line-height: 20px; }
+        .duration {
+          color: var(--secondary-text-color); font-size: 12px; line-height: 16px;
+          font-variant-numeric: tabular-nums;
+        }
       </style>
       <ha-card>
         <button type="button">
-          <ha-icon icon="mdi:calendar-clock" aria-hidden="true"></ha-icon>
-          <span><span class="label"></span><span class="duration"></span></span>
+          <span class="icon-badge"><ha-icon icon="mdi:calendar-clock" aria-hidden="true"></ha-icon></span>
+          <span class="text"><span class="label"></span><span class="duration"></span></span>
         </button>
       </ha-card>`;
     this.label = root.querySelector(".label");
     this.duration = root.querySelector(".duration");
-    root.querySelector("button").addEventListener("click", () => {
+    this.button = root.querySelector("button");
+    this.button.addEventListener("click", () => {
       this.dispatchEvent(new CustomEvent("hass-more-info", {
         detail: { entityId: this.entity }, bubbles: true, composed: true,
       }));
@@ -617,9 +868,11 @@ class PureventServiceAge extends HTMLElement {
   update() {
     if (!this.entity || !this.homeAssistant) return;
     const { states, language } = this.homeAssistant;
-    const french = language?.startsWith("fr");
+    const french = Boolean(language?.startsWith("fr"));
+    const formatted = formatServiceDuration(states[this.entity]?.state, french);
     this.label.textContent = french ? "En service depuis" : "In service for";
-    this.duration.textContent = formatServiceDuration(states[this.entity]?.state, french);
+    this.duration.textContent = formatted;
+    this.duration.title = formatted;
   }
 }
 

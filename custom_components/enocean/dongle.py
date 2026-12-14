@@ -563,19 +563,6 @@ class EnOceanDongle:
             _LOGGER.exception(
                 "Failed to send dongle reset command",
             )
-            self._communicator.teach_in = False
-            _LOGGER.info("EnOcean learning mode disabled (timeout)")
-
-            # Send dispatcher signal that learning mode ended
-            dispatcher_send(
-                self.hass,
-                SIGNAL_LEARNING_MODE_CHANGED,
-                {"enabled": False, "reason": "timeout"},
-            )
-        except asyncio.CancelledError:
-            _LOGGER.debug("Learning mode timeout cancelled")
-        finally:
-            self._learning_task = None
 
     @property
     def learning_mode(self) -> bool:

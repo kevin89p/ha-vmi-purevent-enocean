@@ -73,3 +73,4 @@ class EEPEntityDef:
     command_template_on: str | None = None
     command_template_off: str | None = None
     mode: str | None = None
+    suggested_display_precision: int | None = None

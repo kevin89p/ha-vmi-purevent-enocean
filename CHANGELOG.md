@@ -1,5 +1,14 @@
 # Historique
 
+## 0.2.0 — 2026-12-14
+
+- **Refonte visuelle « Filtre et entretien »** : la carte `purevent-filter-autonomy` utilise désormais une jauge SVG vectorielle anti-aliasée avec code couleur dynamique (vert / ambre / rouge), pastille d’état (« Bon état », « À prévoir », « À remplacer bientôt »), date estimée de renouvellement, semaines depuis entretien, taux d’encrassement et ouverture `more-info` au clic.
+- **Mode compact & alignement natif** : la carte filtre compacte (vue Pilotage) et `purevent-service-age` (vue Entretien) adoptent le gabarit des tuiles Home Assistant (pastille d’icône `36 px`, hauteur alignée sur 1 ligne, mini barre de progression pour le filtre) et un formatage naturel de la durée de service (sans zéros superflus).
+- **Mise à jour du tableau de bord** : l’assistant propose de mettre à jour un tableau de bord Purevent existant (après confirmation explicite) sans créer de doublon.
+- **Cache-busting frontend** : les modules JavaScript embarqués incluent désormais `?v=<version>` pour éviter les anciens scripts en cache après mise à jour.
+- **Compatibilité Home Assistant 2027.8 / 2027.10** : migration des appels dépréciés `device_registry.async_get_device` vers `async_get_device_by_identifier` et `DeviceEntry.config_entries` vers `DeviceEntry.config_entry_id`.
+- **Précision d’affichage et finitions** : ajout de `suggested_display_precision` sur les capteurs (dont la pile de l’Assistant à 0 décimale), traductions françaises complètes et cohérentes, nettoyage du bloc d’erreur dans `_trigger_dongle_reset`.
+
 ## 0.1.0-beta.10 — 2026-12-05
 
 - Le graphique sur 24 h superpose les températures et le débit, avec un axe par unité, les valeurs actuelles et la consultation des mesures au survol ou au clavier. La carte est fournie avec l’intégration.

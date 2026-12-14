@@ -44,7 +44,7 @@
       "init": {
         "title": "Purevent options",
         "menu_options": {
-          "dashboard": "Create the Purevent dashboard",
+          "dashboard": "Create or update the Purevent dashboard",
           "radio": "Experimental radio commands"
         }
       },

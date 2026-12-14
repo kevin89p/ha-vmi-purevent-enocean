@@ -13,6 +13,16 @@ Le dossier est `custom_components/enocean`, comme sur la version historique d’
 
 Une version récente d’EnOcean Extended peut utiliser `enocean_ext`. Ce dépôt ne fournit pas de migration automatique depuis ce domaine et ne doit pas être activé simultanément sur la même clé. Les changements de domaine ou de noms d’entités nécessitent une analyse des tableaux de bord et automatisations existants.
 
+## Remplacement depuis EnOcean Extended (HACS)
+
+Si `pledou/ha-enocean` (*EnOcean Extended*) est encore référencé dans HACS sur le domaine `enocean` :
+
+1. Créer une sauvegarde complète de Home Assistant avant toute modification.
+2. **Ne pas** supprimer l’entrée d’intégration EnOcean dans **Paramètres → Appareils et services** (cela conserve les appareils, les 80 entités, l’historique et les automatisations).
+3. Dans HACS / Marketplace, supprimer le dépôt `EnOcean Extended` (HACS retire alors `custom_components/enocean`).
+4. Ajouter `https://github.com/kevin89p/ha-vmi-purevent-enocean` comme dépôt personnalisé de type **Intégration**, puis installer **VMI Purevent EnOcean** (`v0.2.0` ou ultérieure) **avant** de redémarrer.
+5. Redémarrer Home Assistant et vérifier le chargement de l’intégration et la réception des mesures.
+
 ## Installation manuelle de la version de développement
 
 1. Télécharger le dépôt, ou la release lorsqu’une release appropriée sera disponible.

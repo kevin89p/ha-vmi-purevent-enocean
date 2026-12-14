@@ -7,8 +7,8 @@ const { runInNewContext } = require("node:vm");
 const source = readFileSync(
   join(__dirname, "../custom_components/enocean/purevent_history_chart.js"), "utf8",
 );
-const { scaleFor, axisTicks, historyPoints, traceHistory, filterLife, formatServiceDuration } = runInNewContext(
-  source + "\n({ scaleFor, axisTicks, historyPoints, traceHistory, filterLife, formatServiceDuration });",
+const { scaleFor, axisTicks, historyPoints, traceHistory, filterLife, filterStatus, formatServiceDuration } = runInNewContext(
+  source + "\n({ scaleFor, axisTicks, historyPoints, traceHistory, filterLife, filterStatus, formatServiceDuration });",
   { HTMLElement: class {}, customElements: { get: () => true } },
 );
 
@@ -51,21 +51,34 @@ test("the outdoor area closes at the lower axis bound on each side of a gap", ()
   ]);
 });
 
-test("filter life derives its percentage and estimated days independently from telemetry", () => {
-  assert.deepEqual({ ...filterLife("90", "47", 365) }, { remaining: 10, days: 33 });
-  assert.deepEqual({ ...filterLife("90", "47", 540) }, { remaining: 10, days: 208 });
-  assert.deepEqual({ ...filterLife("100", "53", 365) }, { remaining: 0, days: 0 });
-  assert.deepEqual({ ...filterLife("unavailable", "0", 365) }, { remaining: null, days: 362 });
-  assert.deepEqual({ ...filterLife("0", "unknown", 365) }, { remaining: 100, days: null });
-  assert.deepEqual({ ...filterLife("-1", "256", 365) }, { remaining: null, days: null });
+test("filter life derives its percentage, clogging, weeks and estimated days independently from telemetry", () => {
+  assert.deepEqual({ ...filterLife("90", "47", 365) }, { dirt: 90, remaining: 10, weeks: 47, days: 33 });
+  assert.deepEqual({ ...filterLife("90", "47", 540) }, { dirt: 90, remaining: 10, weeks: 47, days: 208 });
+  assert.deepEqual({ ...filterLife("100", "53", 365) }, { dirt: 100, remaining: 0, weeks: 53, days: 0 });
+  assert.deepEqual({ ...filterLife("unavailable", "0", 365) }, { dirt: null, remaining: null, weeks: 0, days: 362 });
+  assert.deepEqual({ ...filterLife("0", "unknown", 365) }, { dirt: 0, remaining: 100, weeks: null, days: null });
+  assert.deepEqual({ ...filterLife("-1", "256", 365) }, { dirt: null, remaining: null, weeks: null, days: null });
 });
 
-test("operating days become whole service years, months, and days with localized plurals", () => {
-  assert.equal(formatServiceDuration("689.6", true), "1 an 10 mois et 20 jours");
-  assert.equal(formatServiceDuration("761.0", true), "2 ans 1 mois et 1 jour");
-  assert.equal(formatServiceDuration("364", true), "0 an 11 mois et 29 jours");
-  assert.equal(formatServiceDuration("365.0", true), "1 an 0 mois et 0 jour");
-  assert.equal(formatServiceDuration("31", false), "0 years 1 month and 1 day");
+test("filter status maps severity thresholds in French and English", () => {
+  assert.equal(filterStatus(7, 26, true).level, "critical");
+  assert.equal(filterStatus(7, 26, true).label, "À remplacer bientôt");
+  assert.equal(filterStatus(25, 120, true).level, "warning");
+  assert.equal(filterStatus(25, 120, false).label, "Plan replacement");
+  assert.equal(filterStatus(70, 250, true).level, "ok");
+  assert.equal(filterStatus(null, 20, true).level, "critical");
+  assert.equal(filterStatus(null, 60, true).level, "warning");
+  assert.equal(filterStatus(null, null, false).level, "missing");
+});
+
+test("operating days become natural whole service durations with localized plurals", () => {
+  assert.equal(formatServiceDuration("689.6", true), "1 an, 10 mois et 20 jours");
+  assert.equal(formatServiceDuration("761.0", true), "2 ans, 1 mois et 1 jour");
+  assert.equal(formatServiceDuration("364", true), "11 mois et 29 jours");
+  assert.equal(formatServiceDuration("365.0", true), "1 an");
+  assert.equal(formatServiceDuration("0", true), "0 jour");
+  assert.equal(formatServiceDuration("0", false), "0 days");
+  assert.equal(formatServiceDuration("31", false), "1 month and 1 day");
   assert.equal(formatServiceDuration("unavailable", true), "—");
   assert.equal(formatServiceDuration("-1", true), "—");
 });

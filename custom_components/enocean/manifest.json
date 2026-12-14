@@ -19,5 +19,5 @@
     "enocean-extended==1.1.1"
   ],
   "single_config_entry": true,
-  "version": "0.1.0-beta.10"
+  "version": "0.2.0"
 }

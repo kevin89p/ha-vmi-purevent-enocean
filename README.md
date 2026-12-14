@@ -1,10 +1,10 @@
-# HA-VMI_Purevent_EnOcean
+# VMI Purevent EnOcean (`ha-vmi-purevent-enocean`)
 
 Une intégration Home Assistant locale dédiée à la **VMI Purevent de Ventilairsec**, via une clé USB **EnOcean TCM310**. Les données et commandes transitent directement par la radio, sans broker MQTT.
 
 ![Maquette du tableau de bord Purevent, données fictives](docs/assets/dashboard-preview.svg)
 
-**Version de développement `0.1.0-beta.10`.** Le tableau de bord Purevent réunit désormais le débit et les températures sur le même graphique. [Matrice de validation](docs/validation.md)
+**Version `0.2.0`.** Nouvelle carte vectorielle « Filtre et entretien », suppression des avertissements de dépréciation Home Assistant 2027.x, cache-busting des cartes frontend et mise à jour directe du tableau de bord. [Matrice de validation](docs/validation.md)
 
 ## Ce que contient le dépôt
 
@@ -33,11 +33,9 @@ Consulter le [guide d’installation](docs/installation.md) avant de remplacer u
 
 ### Dépôt personnalisé HACS / Marketplace
 
-Le dépôt reste privé pendant sa préparation. Utiliser l’installation manuelle pendant cette phase ; les instructions HACS ci-dessous sont prévues pour son ouverture publique ultérieure.
+Ajouter `https://github.com/kevin89p/ha-vmi-purevent-enocean` comme dépôt personnalisé de type **Intégration** dans HACS / Marketplace, puis installer la dernière release (`v0.2.0` ou ultérieure) et redémarrer Home Assistant.
 
-Ajouter `https://github.com/kevin89p/ha-vmi-purevent-enocean` comme dépôt personnalisé de type **Intégration**. Ce dépôt n’est pas annoncé comme référencé dans le catalogue officiel. Le domaine interne reste `enocean` pour conserver les identifiants des installations issues de la version historique d’EnOcean Extended : c’est un **remplacement**, pas une seconde intégration à installer en parallèle.
-
-Si le gestionnaire ne propose pas encore cette version de développement, utiliser l’installation manuelle décrite dans le guide. Une release stable n’est pas encore annoncée.
+Le domaine interne reste `enocean` pour conserver les identifiants des installations issues de la version historique d’EnOcean Extended : c’est un **remplacement**, pas une seconde intégration à installer en parallèle. Si vous migrez depuis EnOcean Extended, consultez la section dédiée dans le [guide d’installation](docs/installation.md#remplacement-depuis-enocean-extended-hacs).
 
 ## Première association
 

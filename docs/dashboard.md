@@ -27,7 +27,7 @@ Le graphique sur 24 h affiche la température extérieure en aire verte transluc
 
 Le graphique sur 24 h affiche les températures à gauche et le débit à droite sur le même axe horaire. Les échelles se règlent sur les courbes visibles, par paliers de 10° pour les températures et de 100 m³/h pour le débit. L’axe des températures peut descendre sous zéro et celui du débit part de zéro. Les valeurs actuelles figurent au-dessus du tracé. Sélectionnez une valeur pour afficher ou masquer sa courbe. Le survol, le toucher et les flèches du clavier permettent de lire les mesures à un instant donné. La carte est incluse dans l’intégration.
 
-Le tableau est éditable dans Home Assistant. Une seconde ouverture de l’assistant pour le même caisson retrouve le tableau existant. Vous pouvez ajuster les cartes dans l’éditeur si vous renommez les entités, ajoutez l’Assistant ou modifiez les commandes après la création.
+Le tableau est éditable dans Home Assistant. Une seconde ouverture de l’assistant pour le même caisson retrouve le tableau existant sans le modifier automatiquement, et propose un bouton dédié pour remplacer sa configuration par la dernière version si vous le souhaitez. Vous pouvez aussi ajuster les cartes directement dans l’éditeur.
 
 ## Modèle simple
 
@@ -95,9 +95,9 @@ template:
 
 Le calcul suppose une relation proportionnelle entre modulation et puissance électrique. Pour mesurer la consommation réelle, utilisez un compteur électrique sur le circuit concerné.
 
-La carte **Autonomie du filtre** calcule séparément les jours estimés et le pourcentage restant. Les jours dépendent de la durée de renouvellement choisie et du compteur de semaines transmis par le caisson. Le calcul prend le milieu de la semaine en cours comme repère et s’arrête à zéro. Le pourcentage restant est le complément à 100 % de l’indice d’encrassement. Un tiret indique une valeur indisponible. Pour modifier la durée après la création, ajustez `replacement_days` dans les cartes des vues Pilotage et Entretien.
+La carte **Autonomie du filtre** calcule séparément les jours estimés (ainsi que la date estimée de renouvellement) et le pourcentage restant, avec un code couleur dynamique (vert ≥ 40 %, ambre 15–39 %, rouge < 15 %) et l’ouverture du détail (`more-info`) au clic. Les jours dépendent de la durée de renouvellement choisie et du compteur de semaines transmis par le caisson. Le calcul prend le milieu de la semaine en cours comme repère et s’arrête à zéro. Le pourcentage restant est le complément à 100 % de l’indice d’encrassement. Un tiret indique une valeur indisponible. Pour modifier la durée après la création, ajustez `replacement_days` dans les cartes des vues Pilotage et Entretien.
 
-La carte **En service depuis** convertit les jours de fonctionnement transmis par le caisson en années, mois et jours entiers. Elle utilise des années de 365 jours, réparties en douze mois moyens dont le début est arrondi au jour près.
+La carte **En service depuis** convertit les jours de fonctionnement transmis par le caisson en années, mois et jours entiers (en omettant les composantes nulles). Elle utilise des années de 365 jours, réparties en douze mois moyens dont le début est arrondi au jour près.
 
 ## Visuel de présentation
 

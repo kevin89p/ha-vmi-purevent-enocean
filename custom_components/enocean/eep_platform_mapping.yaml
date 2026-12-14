@@ -104,6 +104,7 @@
           entity_category: diagnostic
           unit: m³
           icon: mdi:fan
+          suggested_display_precision: 0
       - component: sensor
         name: JINST
         description: Installation day
@@ -144,22 +145,36 @@
         config:
           unit: '%'
           icon: mdi:radiator
+          suggested_display_precision: 0
       - component: sensor
         name: DEBAS
         config:
           unit: m³/h
           state_class: measurement
           icon: mdi:weather-windy
+          suggested_display_precision: 0
       - component: sensor
         name: IEFIL
         config:
           unit: '%'
           icon: mdi:air-filter
+          suggested_display_precision: 0
       - component: sensor
         name: RCBEAU
         config:
           unit: '%'
           icon: mdi:water-percent
+          suggested_display_precision: 0
+      - component: sensor
+        name: DFONC
+        config:
+          icon: mdi:calendar-clock
+          suggested_display_precision: 0
+      - component: sensor
+        name: NBSDMAINT
+        config:
+          icon: mdi:calendar-week
+          suggested_display_precision: 0
   0:
     0:
       entities:
@@ -169,15 +184,18 @@
           unit: °C
           device_class: temperature
           state_class: measurement
+          suggested_display_precision: 1
       - component: sensor
         name: HUM
         config:
           unit: '%'
           device_class: humidity
           state_class: measurement
+          suggested_display_precision: 0
       - component: sensor
         name: Batt
         config:
           unit: '%'
           device_class: battery
           entity_category: diagnostic
+          suggested_display_precision: 0

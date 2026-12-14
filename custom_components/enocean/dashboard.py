@@ -214,7 +214,7 @@ def build_dashboard(
         {
             "type": "custom:purevent-service-age",
             "entity": caisson["dfonc"],
-            "grid_options": {"columns": 6, "rows": "auto"},
+            "grid_options": {"columns": 6, "rows": 1},
         } if "dfonc" in caisson else None,
         tile("cvitm", label("Vitesse moteur", "Motor speed"), "mdi:speedometer", "teal", optional_reading=True),
     )

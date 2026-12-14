@@ -12,7 +12,7 @@ from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-from .const import DOMAIN
+from .const import DOMAIN, INTEGRATION_VERSION
 from .dashboard import DASHBOARD_TITLE, build_dashboard
 from .purevent import EXPERIMENTAL_COMMANDS
 
@@ -30,7 +30,7 @@ async def async_register_dashboard_chart(hass: HomeAssistant) -> None:
             cache_headers=False,
         ),
     ])
-    frontend.add_extra_js_url(hass, CHART_MODULE)
+    frontend.add_extra_js_url(hass, f"{CHART_MODULE}?v={INTEGRATION_VERSION}")
 
 
 async def async_setup_dashboard_panel(hass: HomeAssistant) -> None:
@@ -51,7 +51,7 @@ async def async_setup_dashboard_panel(hass: HomeAssistant) -> None:
             hass,
             frontend_url_path=PANEL_PATH,
             webcomponent_name=PANEL_PATH,
-            module_url=PANEL_MODULE,
+            module_url=f"{PANEL_MODULE}?v={INTEGRATION_VERSION}",
             require_admin=True,
         )
 

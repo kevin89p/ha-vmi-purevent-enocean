@@ -229,6 +229,11 @@ class EnOceanSensor(EnOceanEntity, RestoreSensor):
                 with contextlib.suppress(ValueError):
                     self._attr_state_class = SensorStateClass(state_class)
 
+            if getattr(fields, "suggested_display_precision", None) is not None:
+                self._attr_suggested_display_precision = (
+                    fields.suggested_display_precision
+                )
+
     async def async_added_to_hass(self) -> None:
         """Call when entity about to be added to hass."""
         # If not None, we got an initial value.
@@ -465,11 +470,9 @@ class DynamicEnOceanSensor(DynamicEnoceanEntity, EnOceanSensor):
                 self._attr_native_unit_of_measurement = fields.unit
 
             if fields.device_class:
-                contextlib.suppress(ValueError)
                 with contextlib.suppress(ValueError):
                     self._attr_device_class = SensorDeviceClass(fields.device_class)
             if fields.state_class:
-                contextlib.suppress(ValueError)
                 with contextlib.suppress(ValueError):
                     self._attr_state_class = SensorStateClass(fields.state_class)
             if fields.value_template:
@@ -478,7 +481,6 @@ class DynamicEnOceanSensor(DynamicEnoceanEntity, EnOceanSensor):
         if device_class is not None:
             # Normalize device_class to enum if it's a string
             if isinstance(device_class, str):
-                contextlib.suppress(ValueError)
                 with contextlib.suppress(ValueError):
                     self._attr_device_class = SensorDeviceClass(device_class)
             else:
