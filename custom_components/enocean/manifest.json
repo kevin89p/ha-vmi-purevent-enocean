@@ -2,7 +2,8 @@
   "domain": "enocean",
   "name": "VMI Purevent EnOcean",
   "after_dependencies": [
-    "frontend"
+    "frontend",
+    "http"
   ],
   "codeowners": [
     "@kevin89p"
