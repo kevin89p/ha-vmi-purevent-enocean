@@ -2,7 +2,7 @@
 
 Une intégration Home Assistant locale dédiée à la **VMI Purevent de Ventilairsec**, via une clé USB **EnOcean TCM310**. Les données et commandes transitent directement par la radio, sans broker MQTT.
 
-![Maquette du tableau de bord Purevent, données fictives](docs/assets/dashboard-preview.svg)
+![Maquette de la vue Pilotage du tableau de bord Purevent, données fictives](docs/assets/dashboard-preview.svg)
 
 **Version `0.2.1`.** Correctifs post-audit (`binary_sensor`, trame `CMD=7`/`OUVHYDR`, détection USB FTDI, bouton `REFRESH_DATA`, traductions) sur la base de la refonte `0.2.0` (« Filtre et entretien », compatibilité HA 2027.x, cache-busting). [Matrice de validation](docs/validation.md)
 
@@ -45,7 +45,9 @@ Le [guide d’association](docs/pairing.md) décrit le parcours effectivement ob
 
 Après l’association, ouvrez **Paramètres → Appareils et services → VMI Purevent EnOcean → Configurer → Créer le tableau de bord Purevent**. Choisissez le caisson et, si vous en avez un, son Assistant. Le tableau de bord apparaît dans la barre latérale avec des cartes Home Assistant et le graphique fourni par l’intégration.
 
-La vue de pilotage superpose le débit et les températures sur **24 h**, avec un axe par unité. La chauffe sur **7 jours** utilise la modulation en pourcentage ou le capteur de puissance estimée en watts que vous choisissez. [Options et modèles manuels](docs/dashboard.md)
+La vue de pilotage superpose le débit et les températures sur **24 h**, avec un axe par unité. La chauffe sur **7 jours** utilise la modulation en pourcentage ou le capteur de puissance estimée en watts que vous choisissez. La vue **Entretien** regroupe la jauge d’autonomie du filtre, la durée de service, la vitesse moteur et la liaison radio EnOcean. [Options et modèles manuels](docs/dashboard.md)
+
+![Maquette de la vue Entretien et autonomie du filtre, données fictives](docs/assets/maintenance-preview.svg)
 
 ## Développement
 

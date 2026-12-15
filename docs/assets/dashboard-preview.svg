@@ -1,35 +1,322 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="920" viewBox="0 0 1440 920" role="img" aria-labelledby="title desc">
-  <title id="title">Tableau de bord VMI Purevent EnOcean</title>
-  <desc id="desc">Maquette illustrative à valeurs fictives, reprenant le tableau de bord deux colonnes du projet. Pilotage à gauche et graphiques à droite.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="960" viewBox="0 0 1440 960" fill="#e8eef9" role="img" aria-labelledby="title desc">
+  <title id="title">Tableau de bord VMI Purevent EnOcean — Vue Pilotage</title>
+  <desc id="desc">Maquette fidèle à données fictives de la vue Pilotage générée par l’intégration VMI Purevent EnOcean : ventilation, air et fonctionnement à gauche ; graphique combiné débit et températures 24 h et puissance de chauffe 7 jours à droite.</desc>
   <defs>
-    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#081226"/><stop offset=".55" stop-color="#201b43"/><stop offset="1" stop-color="#401a36"/></linearGradient>
-    <linearGradient id="area" x2="0" y2="1"><stop stop-color="#53c5f7" stop-opacity=".35"/><stop offset="1" stop-color="#53c5f7" stop-opacity="0"/></linearGradient>
-    <style>text{font-family:system-ui,-apple-system,Segoe UI,sans-serif;fill:#edf3ff}.muted{fill:#aebbd2}.card{fill:#ffffff;fill-opacity:.055;stroke:#ffffff;stroke-opacity:.12}.label{font-size:15px;fill:#b8c5dc}.value{font-size:27px;font-weight:600}.small{font-size:12px;fill:#aebbd2}.grid{stroke:#ffffff;stroke-opacity:.07}</style>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="55%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#17162b"/>
+    </linearGradient>
+    <linearGradient id="outdoorArea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#27824a" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#27824a" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="heatArea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e8733b" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#e8733b" stop-opacity="0.02"/>
+    </linearGradient>
+    <style>
+      text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+      .muted { fill: #9aa7bd; }
+      .heading { font-size: 18px; font-weight: 600; fill: #f1f5fd; }
+      .tile { fill: #1c2333; fill-opacity: 0.92; stroke: #ffffff; stroke-opacity: 0.08; stroke-width: 1; }
+      .tile-title { font-size: 14px; font-weight: 550; fill: #edf2fb; }
+      .tile-sub { font-size: 12.5px; fill: #9ba8be; }
+      .pill-bg { fill: #263046; stroke: #ffffff; stroke-opacity: 0.08; }
+      .grid-line { stroke: #ffffff; stroke-opacity: 0.09; stroke-width: 1; }
+      .axis-text { font-size: 11px; fill: #96a4bc; }
+    </style>
   </defs>
-  <rect width="1440" height="920" rx="24" fill="url(#bg)"/>
-  <text x="52" y="60" font-size="29" font-weight="650">VMI Purevent</text>
-  <text x="52" y="88" font-size="15" class="muted">Ventilation locale · EnOcean · Home Assistant</text>
-  <rect x="1105" y="34" width="280" height="38" rx="19" fill="#ffffff" fill-opacity=".07"/>
-  <text x="1127" y="58" font-size="13" class="muted">MAQUETTE · DONNÉES FICTIVES</text>
-  <g font-size="14"><rect x="52" y="112" width="212" height="34" rx="17" fill="#4caf50" fill-opacity=".16"/><text x="70" y="134">●  Fonctionnement normal</text><rect x="280" y="112" width="145" height="34" rx="17" fill="#4fc3f7" fill-opacity=".13"/><text x="300" y="134">Débit  160 m³/h</text><rect x="442" y="112" width="130" height="34" rx="17" fill="#ffb74d" fill-opacity=".12"/><text x="461" y="134">Extérieur  8 °C</text></g>
-  <text x="52" y="190" font-size="21" font-weight="600">Pilotage</text><text x="750" y="190" font-size="21" font-weight="600">Air &amp; fonctionnement</text>
-  <rect class="card" x="52" y="210" width="638" height="91" rx="20"/>
-  <circle cx="99" cy="254" r="24" fill="#4fc3f7" fill-opacity=".16"/><text x="83" y="265" font-size="29" fill="#4fc3f7">✳</text>
-  <text x="144" y="247" font-size="20" font-weight="600">Mode de ventilation</text><text x="144" y="275" font-size="15" class="muted">Éco · confirmation par le caisson</text>
-  <g><rect x="52" y="316" width="202" height="103" rx="18" fill="#4caf50" fill-opacity=".13" stroke="#4caf50" stroke-opacity=".4"/><rect class="card" x="270" y="316" width="202" height="103" rx="18"/><rect class="card" x="488" y="316" width="202" height="103" rx="18"/><text x="126" y="359" font-size="25">❧</text><text x="127" y="391" font-size="16">Éco</text><text x="346" y="359" font-size="25">✳</text><text x="333" y="391" font-size="16">Standard</text><text x="565" y="359" font-size="25">✳</text><text x="558" y="391" font-size="16">Confort</text></g>
-  <rect class="card" x="52" y="436" width="310" height="105" rx="18"/><text x="78" y="468" class="label">Boost</text><text x="78" y="506" class="value">Inactif</text><rect class="card" x="380" y="436" width="310" height="105" rx="18"/><text x="407" y="468" class="label">Vacances</text><text x="407" y="506" class="value">Inactif</text>
-  <rect class="card" x="52" y="558" width="638" height="142" rx="20"/><text x="78" y="591" font-size="18" font-weight="600">Assistant · intérieur</text><text x="78" y="625" class="label">Température</text><text x="78" y="665" class="value">21,0 °C</text><text x="380" y="625" class="label">Humidité</text><text x="380" y="665" class="value">45 %</text>
-  <rect class="card" x="52" y="717" width="310" height="120" rx="18"/><text x="78" y="750" class="label">Encrassement du filtre</text><text x="78" y="794" class="value">25 %</text><rect class="card" x="380" y="717" width="310" height="120" rx="18"/><text x="407" y="750" class="label">Modulation de chauffe</text><text x="407" y="794" class="value">10 %</text>
-  <rect class="card" x="730" y="210" width="657" height="304" rx="20"/><text x="756" y="246" font-size="18" font-weight="600">Températures · 24 h</text><text x="756" y="276" class="label">Extérieur · Intérieur · Boucle d’eau · Résistances</text>
-  <path class="grid" d="M758 316H1360M758 366H1360M758 416H1360M758 466H1360"/>
-  <path d="M758 440C820 438 830 412 886 421S990 450 1040 435S1170 365 1230 387S1310 420 1360 407" fill="none" stroke="#ffb74d" stroke-width="3"/>
-  <path d="M758 345C840 352 910 338 987 343S1110 348 1200 344S1290 341 1360 345" fill="none" stroke="#81c784" stroke-width="3"/>
-  <path d="M758 330C850 339 880 312 960 318S1090 342 1170 325S1290 315 1360 322" fill="none" stroke="#ba8de8" stroke-width="3"/>
-  <path d="M758 384C830 390 900 363 970 374S1100 396 1190 368S1290 374 1360 358" fill="none" stroke="#ef807a" stroke-width="3"/>
-  <text x="758" y="493" class="small">00 h</text><text x="1038" y="493" class="small">12 h</text><text x="1327" y="493" class="small">24 h</text>
-  <rect class="card" x="730" y="532" width="657" height="305" rx="20"/><text x="756" y="568" font-size="18" font-weight="600">Débit d’air · 24 h</text><text x="756" y="616" font-size="35" font-weight="600">160 <tspan class="label">m³/h</tspan></text><path class="grid" d="M758 654H1360M758 704H1360M758 754H1360"/>
-  <path d="M758 744L818 744L818 713L945 713L945 728L1040 728L1040 685L1180 685L1180 715L1270 715L1270 704L1360 704L1360 780L758 780Z" fill="url(#area)"/>
-  <path d="M758 744L818 744L818 713L945 713L945 728L1040 728L1040 685L1180 685L1180 715L1270 715L1270 704L1360 704" fill="none" stroke="#53c5f7" stroke-width="3"/>
-  <text x="758" y="811" class="small">00 h</text><text x="1038" y="811" class="small">12 h</text><text x="1327" y="811" class="small">24 h</text>
-  <text x="52" y="882" class="small">Projet communautaire indépendant · Maquette de présentation ; les noms, mesures et fonctions affichés sont illustratifs.</text>
+
+  <!-- Fond global Home Assistant sombre -->
+  <rect width="1440" height="960" rx="20" fill="url(#bg)"/>
+
+  <!-- Barre supérieure Home Assistant avec les 3 vues -->
+  <rect x="0" y="0" width="1440" height="62" rx="20" fill="#131a2a"/>
+  <rect x="0" y="42" width="1440" height="20" fill="#131a2a"/>
+  <line x1="0" y1="62" x2="1440" y2="62" stroke="#ffffff" stroke-opacity="0.08"/>
+
+  <!-- Titre tableau de bord -->
+  <text x="32" y="38" font-size="19" font-weight="650">VMI Purevent</text>
+
+  <!-- Onglets de vues -->
+  <g font-size="14" font-weight="550">
+    <!-- Pilotage (actif) -->
+    <text x="235" y="37" fill="#59b8ff">Pilotage</text>
+    <rect x="218" y="59" width="88" height="3" rx="1.5" fill="#59b8ff"/>
+    <!-- Chauffe et sondes -->
+    <text x="348" y="37" class="muted">Chauffe et sondes</text>
+    <!-- Entretien -->
+    <text x="518" y="37" class="muted">Entretien</text>
+  </g>
+
+  <!-- Pastille maquette -->
+  <rect x="1152" y="16" width="256" height="30" rx="15" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.1"/>
+  <text x="1280" y="35" text-anchor="middle" font-size="11.5" font-weight="600" class="muted">MAQUETTE · DONNÉES FICTIVES</text>
+
+  <!-- =================================================================== -->
+  <!-- COLONNE GAUCHE : Section Ventilation + Air et fonctionnement        -->
+  <!-- =================================================================== -->
+  <rect x="28" y="84" width="676" height="848" rx="18" fill="#7789ee" fill-opacity="0.13" stroke="#7789ee" stroke-opacity="0.22"/>
+
+  <!-- Heading Ventilation -->
+  <circle cx="58" cy="116" r="10" fill="#7789ee" fill-opacity="0.24"/>
+  <circle cx="58" cy="116" r="3" fill="#9fb0ff"/>
+  <text x="78" y="122" class="heading">Ventilation</text>
+
+  <!-- Carte 1 : Mode de ventilation (12 cols, 2 rows) -->
+  <rect class="tile" x="44" y="138" width="644" height="114" rx="14"/>
+  <circle cx="76" cy="170" r="18" fill="#2196f3" fill-opacity="0.2"/>
+  <g fill="#4aa8ff">
+    <circle cx="76" cy="170" r="2.2"/>
+    <path d="M76 168c-1.8-4.5 1-7.5 3.6-6.2 2.4 1.2 1.2 4.8-1.4 6.2z"/>
+    <path d="M78 170c4.5-1.8 7.5 1 6.2 3.6-1.2 2.4-4.8 1.2-6.2-1.4z"/>
+    <path d="M76 172c1.8 4.5-1 7.5-3.6 6.2-2.4-1.2-1.2-4.8 1.4-6.2z"/>
+    <path d="M74 170c-4.5 1.8-7.5-1-6.2-3.6 1.2-2.4 4.8-1.2 6.2 1.4z"/>
+  </g>
+  <text x="106" y="167" class="tile-title">Mode de ventilation</text>
+  <text x="106" y="185" class="tile-sub">Eco</text>
+  <!-- Feature select-options style buttons : Eco | Std | Confort -->
+  <rect x="58" y="202" width="616" height="38" rx="10" fill="#121826" stroke="#ffffff" stroke-opacity="0.08"/>
+  <rect x="62" y="206" width="201" height="30" rx="8" fill="#2196f3" fill-opacity="0.28" stroke="#4aa8ff" stroke-opacity="0.65"/>
+  <text x="162" y="226" text-anchor="middle" font-size="13.5" font-weight="650" fill="#78c2ff">Eco</text>
+  <text x="366" y="226" text-anchor="middle" font-size="13.5" font-weight="500" class="muted">Std</text>
+  <text x="570" y="226" text-anchor="middle" font-size="13.5" font-weight="500" class="muted">Confort</text>
+
+  <!-- Carte 2 : Boost (12 cols, 2 rows) -->
+  <rect class="tile" x="44" y="262" width="644" height="106" rx="14"/>
+  <circle cx="76" cy="292" r="18" fill="#7e57c2" fill-opacity="0.22"/>
+  <path d="M76 284v16M68 292h16" stroke="#a684eb" stroke-width="2.4" stroke-linecap="round"/>
+  <text x="106" y="289" class="tile-title">Boost</text>
+  <text x="106" y="307" class="tile-sub">Inactif</text>
+  <rect class="pill-bg" x="58" y="322" width="616" height="34" rx="9"/>
+  <text x="74" y="344" font-size="13" fill="#dbe4f5">Inactif</text>
+  <path d="M652 336l5 6 5-6" fill="none" stroke="#9aa7bd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Carte 3 : Vacances (12 cols, 2 rows) -->
+  <rect class="tile" x="44" y="378" width="644" height="106" rx="14"/>
+  <circle cx="76" cy="408" r="18" fill="#7e57c2" fill-opacity="0.22"/>
+  <path d="M76 416v-8m0 0c-3-4-7-4-9-1m9 1c3-4 7-4 9-1m-9 1c-2-5 0-8 3-8m-3 8c-3-5-6-5-7-3" fill="none" stroke="#a684eb" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="106" y="405" class="tile-title">Vacances</text>
+  <text x="106" y="423" class="tile-sub">Inactif</text>
+  <rect class="pill-bg" x="58" y="438" width="616" height="34" rx="9"/>
+  <text x="74" y="460" font-size="13" fill="#dbe4f5">Inactif</text>
+  <path d="M652 452l5 6 5-6" fill="none" stroke="#9aa7bd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Carte 4 & 5 : Surventilation (6 cols) + Débit fixe (6 cols) -->
+  <rect class="tile" x="44" y="494" width="316" height="98" rx="14"/>
+  <circle cx="76" cy="524" r="18" fill="#00bcd4" fill-opacity="0.22"/>
+  <path d="M70 527l6-7 6 7" fill="none" stroke="#3ad0e6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="106" y="521" class="tile-title">Surventilation</text>
+  <text x="106" y="539" class="tile-sub">Activé</text>
+  <rect x="58" y="552" width="288" height="28" rx="8" fill="#00bcd4" fill-opacity="0.24" stroke="#3ad0e6" stroke-opacity="0.5"/>
+  <rect x="202" y="555" width="140" height="22" rx="6" fill="#00bcd4" fill-opacity="0.55"/>
+  <text x="272" y="570" text-anchor="middle" font-size="11.5" font-weight="600" fill="#ffffff">ON</text>
+
+  <rect class="tile" x="372" y="494" width="316" height="98" rx="14"/>
+  <circle cx="404" cy="524" r="18" fill="#00bcd4" fill-opacity="0.14"/>
+  <circle cx="404" cy="524" r="6.5" fill="none" stroke="#7fb9c4" stroke-width="1.9"/>
+  <line x1="404" y1="524" x2="408" y2="520" stroke="#7fb9c4" stroke-width="2" stroke-linecap="round"/>
+  <text x="434" y="521" class="tile-title">Débit fixe</text>
+  <text x="434" y="539" class="tile-sub">Désactivé</text>
+  <rect x="386" y="552" width="288" height="28" rx="8" fill="#121826" stroke="#ffffff" stroke-opacity="0.08"/>
+  <rect x="390" y="555" width="140" height="22" rx="6" fill="#2d384f"/>
+  <text x="460" y="570" text-anchor="middle" font-size="11.5" font-weight="600" class="muted">OFF</text>
+
+  <!-- Heading Air et fonctionnement -->
+  <circle cx="58" cy="624" r="10" fill="#3bb7ca" fill-opacity="0.22"/>
+  <circle cx="58" cy="624" r="3" fill="#5fd6e8"/>
+  <text x="78" y="630" class="heading">Air et fonctionnement</text>
+
+  <!-- Grille 2x4 des tuiles Air et fonctionnement -->
+  <!-- Ligne 1 : État du caisson | Débit d'air -->
+  <rect class="tile" x="44" y="646" width="316" height="60" rx="14"/>
+  <circle cx="74" cy="676" r="18" fill="#26a69a" fill-opacity="0.2"/>
+  <rect x="67" y="669" width="14" height="14" rx="3" fill="none" stroke="#48cfc1" stroke-width="2"/>
+  <text x="104" y="672" class="tile-title">État du caisson</text>
+  <text x="104" y="690" class="tile-sub">Mode Normal</text>
+
+  <rect class="tile" x="372" y="646" width="316" height="60" rx="14"/>
+  <circle cx="402" cy="676" r="18" fill="#00bcd4" fill-opacity="0.2"/>
+  <path d="M394 673h11a2.5 2.5 0 1 0-2.5-2.5M394 677h14a2.5 2.5 0 1 1-2.5 2.5M396 681h7" fill="none" stroke="#3ad0e6" stroke-width="1.9" stroke-linecap="round"/>
+  <text x="432" y="672" class="tile-title">Débit d’air</text>
+  <text x="432" y="690" class="tile-sub">160 m³/h</text>
+
+  <!-- Ligne 2 : Extérieur | Saison -->
+  <rect class="tile" x="44" y="716" width="316" height="60" rx="14"/>
+  <circle cx="74" cy="746" r="18" fill="#2196f3" fill-opacity="0.2"/>
+  <path d="M74 738v12m0 0a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" stroke="#53b0ff" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <text x="104" y="742" class="tile-title">Extérieur</text>
+  <text x="104" y="760" class="tile-sub">9 °C</text>
+
+  <rect class="tile" x="372" y="716" width="316" height="60" rx="14"/>
+  <circle cx="402" cy="746" r="18" fill="#2196f3" fill-opacity="0.2"/>
+  <path d="M402 738v16M395 742l14 8M409 742l-14 8" stroke="#53b0ff" stroke-width="1.8" stroke-linecap="round"/>
+  <text x="432" y="742" class="tile-title">Saison</text>
+  <text x="432" y="760" class="tile-sub">Hiver</text>
+
+  <!-- Ligne 3 : Intérieur | Humidité -->
+  <rect class="tile" x="44" y="786" width="316" height="60" rx="14"/>
+  <circle cx="74" cy="816" r="18" fill="#ff9800" fill-opacity="0.2"/>
+  <path d="M67 816l7-6 7 6v6H67z" fill="none" stroke="#ffb347" stroke-width="1.9" stroke-linejoin="round"/>
+  <text x="104" y="812" class="tile-title">Intérieur</text>
+  <text x="104" y="830" class="tile-sub">20,5 °C</text>
+
+  <rect class="tile" x="372" y="786" width="316" height="60" rx="14"/>
+  <circle cx="402" cy="816" r="18" fill="#00bcd4" fill-opacity="0.2"/>
+  <path d="M402 808c3 4 5 7 5 10a5 5 0 0 1-10 0c0-3 2-6 5-10z" fill="none" stroke="#3ad0e6" stroke-width="2"/>
+  <text x="432" y="812" class="tile-title">Humidité</text>
+  <text x="432" y="830" class="tile-sub">54 %</text>
+
+  <!-- Ligne 4 : Modulation | Filtre (carte compacte v0.2!) -->
+  <rect class="tile" x="44" y="856" width="316" height="60" rx="14"/>
+  <circle cx="74" cy="886" r="18" fill="#ff9800" fill-opacity="0.2"/>
+  <path d="M68 880v12M74 880v12M80 880v12" stroke="#ffb347" stroke-width="2.1" stroke-linecap="round"/>
+  <text x="104" y="882" class="tile-title">Modulation</text>
+  <text x="104" y="900" class="tile-sub">15 %</text>
+
+  <!-- Nouvelle tuile compacte Filtre (purevent-filter-autonomy compact=true) -->
+  <rect class="tile" x="372" y="856" width="316" height="60" rx="14"/>
+  <circle cx="402" cy="886" r="18" fill="#3aa76d" fill-opacity="0.18"/>
+  <rect x="395" y="879" width="14" height="14" rx="2" fill="none" stroke="#3aa76d" stroke-width="1.9"/>
+  <line x1="398" y1="883" x2="406" y2="883" stroke="#3aa76d" stroke-width="1.6"/>
+  <line x1="398" y1="886" x2="406" y2="886" stroke="#3aa76d" stroke-width="1.6"/>
+  <line x1="398" y1="889" x2="406" y2="889" stroke="#3aa76d" stroke-width="1.6"/>
+  <text x="430" y="875" class="tile-title">Filtre</text>
+  <text x="674" y="875" text-anchor="end" font-size="12.5" font-weight="700" fill="#3aa76d">72 %</text>
+  <text x="430" y="892" class="tile-sub">257 j estimés · Bon état</text>
+  <rect x="430" y="901" width="244" height="4.5" rx="2.25" fill="#ffffff" fill-opacity="0.12"/>
+  <rect x="430" y="901" width="176" height="4.5" rx="2.25" fill="#3aa76d"/>
+
+  <!-- =================================================================== -->
+  <!-- COLONNE DROITE : Section Graphiques                                 -->
+  <!-- =================================================================== -->
+  <rect x="724" y="84" width="688" height="848" rx="18" fill="#997ce2" fill-opacity="0.13" stroke="#997ce2" stroke-opacity="0.22"/>
+
+  <!-- Heading Graphiques -->
+  <circle cx="754" cy="116" r="10" fill="#997ce2" fill-opacity="0.24"/>
+  <path d="M749 120l4-4 3 2 4-6" fill="none" stroke="#c3a8ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="774" y="122" class="heading">Graphiques</text>
+
+  <!-- Carte 1 : purevent-history-chart (Débit et températures · 24 h) -->
+  <rect class="tile" x="740" y="138" width="656" height="466" rx="14"/>
+  <text x="760" y="170" font-size="18" font-weight="600">Débit et températures · 24 h</text>
+
+  <!-- 5 boutons métriques cliquables en haut du graphe -->
+  <g>
+    <!-- Extérieur (vert, aire teintée) -->
+    <rect x="760" y="186" width="118" height="66" rx="7" fill="#27824a" fill-opacity="0.16"/>
+    <line x1="760" y1="187" x2="878" y2="187" stroke="#27824a" stroke-width="2.5"/>
+    <text x="768" y="216" font-size="21" font-weight="700" fill="#46b972">9 <tspan font-size="11.5" font-weight="500" class="muted">°C</tspan></text>
+    <text x="768" y="238" font-size="11.5" fill="#d7e2f2">Extérieur</text>
+
+    <!-- Intérieur (orange) -->
+    <rect x="885" y="186" width="118" height="66" rx="7" fill="#ffffff" fill-opacity="0.02"/>
+    <line x1="885" y1="187" x2="1003" y2="187" stroke="#cf701b" stroke-width="2.5"/>
+    <text x="893" y="216" font-size="21" font-weight="700" fill="#e68934">20,5 <tspan font-size="11.5" font-weight="500" class="muted">°C</tspan></text>
+    <text x="893" y="238" font-size="11.5" fill="#d7e2f2">Intérieur</text>
+
+    <!-- Sortie résistance (rouge) -->
+    <rect x="1010" y="186" width="118" height="66" rx="7" fill="#ffffff" fill-opacity="0.02"/>
+    <line x1="1010" y1="187" x2="1128" y2="187" stroke="#d43e45" stroke-width="2.5"/>
+    <text x="1018" y="216" font-size="21" font-weight="700" fill="#eb5a61">19 <tspan font-size="11.5" font-weight="500" class="muted">°C</tspan></text>
+    <text x="1018" y="238" font-size="11.5" fill="#d7e2f2">Sortie résistance</text>
+
+    <!-- Sortie boucle d'eau (bleu) -->
+    <rect x="1135" y="186" width="118" height="66" rx="7" fill="#ffffff" fill-opacity="0.02"/>
+    <line x1="1135" y1="187" x2="1253" y2="187" stroke="#2f6de1" stroke-width="2.5"/>
+    <text x="1143" y="216" font-size="21" font-weight="700" fill="#5991f5">23 <tspan font-size="11.5" font-weight="500" class="muted">°C</tspan></text>
+    <text x="1143" y="238" font-size="11.5" fill="#d7e2f2">Sortie boucle d’eau</text>
+
+    <!-- Débit d'air (cyan pointillé) -->
+    <rect x="1260" y="186" width="118" height="66" rx="7" fill="#ffffff" fill-opacity="0.02"/>
+    <line x1="1260" y1="187" x2="1378" y2="187" stroke="#21a5d6" stroke-width="2.5" stroke-dasharray="6 4"/>
+    <text x="1268" y="216" font-size="21" font-weight="700" fill="#32bce9">160 <tspan font-size="11.5" font-weight="500" class="muted">m³/h</tspan></text>
+    <text x="1268" y="238" font-size="11.5" fill="#d7e2f2">Débit d’air</text>
+  </g>
+
+  <!-- Zone de tracé 24 h : X=795..1336, Y=292..556 -->
+  <text x="795" y="280" class="axis-text">°C</text>
+  <text x="1336" y="280" text-anchor="end" font-size="11" fill="#32bce9">m³/h</text>
+
+  <!-- Grille horizontale (0, 10, 20, 30 °C) -->
+  <g stroke="#ffffff" stroke-opacity="0.1" stroke-dasharray="3 4">
+    <line x1="795" y1="296" x2="1336" y2="296"/>
+    <line x1="795" y1="382" x2="1336" y2="382"/>
+    <line x1="795" y1="468" x2="1336" y2="468"/>
+    <line x1="795" y1="554" x2="1336" y2="554"/>
+  </g>
+  <!-- Graduations gauche (°C) -->
+  <g class="axis-text" text-anchor="end">
+    <text x="787" y="300">30</text>
+    <text x="787" y="386">20</text>
+    <text x="787" y="472">10</text>
+    <text x="787" y="558">0</text>
+  </g>
+  <!-- Graduations droite (m³/h : 0, 100, 200) -->
+  <g class="axis-text" text-anchor="start">
+    <text x="1344" y="300">200</text>
+    <text x="1344" y="429">100</text>
+    <text x="1344" y="558">0</text>
+  </g>
+
+  <!-- Aire verte translucide : Extérieur (6..12 °C) -->
+  <path d="M795 492 L845 500 L900 508 L960 502 L1020 486 L1085 458 L1150 450 L1215 462 L1275 474 L1336 477 L1336 554 L795 554 Z" fill="url(#outdoorArea)"/>
+  <path d="M795 492 L845 500 L900 508 L960 502 L1020 486 L1085 458 L1150 450 L1215 462 L1275 474 L1336 477" fill="none" stroke="#27824a" stroke-width="2.3" stroke-linejoin="round"/>
+
+  <!-- Courbe Intérieur (orange ~20.5 °C) -->
+  <path d="M795 382 L880 385 L970 388 L1060 380 L1150 375 L1240 378 L1336 378" fill="none" stroke="#cf701b" stroke-width="2.2" stroke-linejoin="round"/>
+
+  <!-- Courbe Sortie résistance (rouge ~18-20 °C) -->
+  <path d="M795 398 L870 402 L940 392 L1030 396 L1120 388 L1220 394 L1336 391" fill="none" stroke="#d43e45" stroke-width="2.2" stroke-linejoin="round"/>
+
+  <!-- Courbe Sortie boucle d'eau (bleue ~22-25 °C) -->
+  <path d="M795 362 L855 348 L920 368 L995 352 L1080 344 L1170 360 L1250 350 L1336 356" fill="none" stroke="#2f6de1" stroke-width="2.2" stroke-linejoin="round"/>
+
+  <!-- Courbe Débit d'air (cyan pointillé en escalier, ~160 m³/h avec pic 195 m³/h) -->
+  <path d="M795 348 L960 348 L960 304 L1030 304 L1030 348 L1210 348 L1210 330 L1270 330 L1270 348 L1336 348" fill="none" stroke="#21a5d6" stroke-width="2.2" stroke-dasharray="7 6" stroke-linejoin="round"/>
+
+  <!-- Axe horaire 24 h -->
+  <g class="axis-text">
+    <text x="795" y="582" text-anchor="start">10:00</text>
+    <text x="930" y="582" text-anchor="middle">16:00</text>
+    <text x="1065" y="582" text-anchor="middle">22:00</text>
+    <text x="1200" y="582" text-anchor="middle">04:00</text>
+    <text x="1336" y="582" text-anchor="end">10:00</text>
+  </g>
+
+  <!-- Carte 2 : Puissance de chauffe estimée · 7 jours (history-graph) -->
+  <rect class="tile" x="740" y="616" width="656" height="300" rx="14"/>
+  <text x="760" y="648" font-size="18" font-weight="600">Puissance de chauffe estimée · 7 jours</text>
+  <rect x="760" y="662" width="14" height="10" rx="2" fill="#e8733b"/>
+  <text x="782" y="671" font-size="12" class="muted">Puissance de chauffe estimée (W)</text>
+
+  <!-- Grille 7 jours -->
+  <g class="grid-line">
+    <line x1="795" y1="696" x2="1372" y2="696"/>
+    <line x1="795" y1="746" x2="1372" y2="746"/>
+    <line x1="795" y1="796" x2="1372" y2="796"/>
+    <line x1="795" y1="846" x2="1372" y2="846"/>
+  </g>
+  <g class="axis-text" text-anchor="end">
+    <text x="787" y="700">900</text>
+    <text x="787" y="750">600</text>
+    <text x="787" y="800">300</text>
+    <text x="787" y="850">0</text>
+  </g>
+
+  <!-- Tracé orange stepline 7 jours -->
+  <path d="M795 846 L830 846 L830 780 L870 780 L870 846 L940 846 L940 740 L990 740 L990 812 L1030 812 L1030 846 L1120 846 L1120 796 L1185 796 L1185 846 L1265 846 L1265 760 L1310 760 L1310 822 L1372 822 L1372 846 Z" fill="url(#heatArea)"/>
+  <path d="M795 846 L830 846 L830 780 L870 780 L870 846 L940 846 L940 740 L990 740 L990 812 L1030 812 L1030 846 L1120 846 L1120 796 L1185 796 L1185 846 L1265 846 L1265 760 L1310 760 L1310 822 L1372 822" fill="none" stroke="#e8733b" stroke-width="2.2"/>
+
+  <!-- Axe jours -->
+  <g class="axis-text">
+    <text x="810" y="874" text-anchor="middle">J-6</text>
+    <text x="900" y="874" text-anchor="middle">J-5</text>
+    <text x="990" y="874" text-anchor="middle">J-4</text>
+    <text x="1080" y="874" text-anchor="middle">J-3</text>
+    <text x="1170" y="874" text-anchor="middle">J-2</text>
+    <text x="1260" y="874" text-anchor="middle">Hier</text>
+    <text x="1352" y="874" text-anchor="middle">Auj.</text>
+  </g>
 </svg>

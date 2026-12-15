@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="560" viewBox="0 0 1440 560" fill="#e8eef9" role="img" aria-labelledby="title desc">
+  <title id="title">Tableau de bord VMI Purevent EnOcean — Vue Entretien</title>
+  <desc id="desc">Maquette fidèle à données fictives de la vue Entretien : jauge vectorielle d’autonomie du filtre, durée de service et vitesse moteur à gauche ; liaison EnOcean à droite.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="55%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#17162b"/>
+    </linearGradient>
+    <style>
+      text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+      .muted { fill: #9aa7bd; }
+      .heading { font-size: 18px; font-weight: 600; fill: #f1f5fd; }
+      .tile { fill: #1c2333; fill-opacity: 0.92; stroke: #ffffff; stroke-opacity: 0.08; stroke-width: 1; }
+      .tile-title { font-size: 14px; font-weight: 550; fill: #edf2fb; }
+      .tile-sub { font-size: 12.5px; fill: #9ba8be; }
+    </style>
+  </defs>
+
+  <!-- Fond global -->
+  <rect width="1440" height="560" rx="20" fill="url(#bg)"/>
+
+  <!-- Barre supérieure Home Assistant -->
+  <rect x="0" y="0" width="1440" height="62" rx="20" fill="#131a2a"/>
+  <rect x="0" y="42" width="1440" height="20" fill="#131a2a"/>
+  <line x1="0" y1="62" x2="1440" y2="62" stroke="#ffffff" stroke-opacity="0.08"/>
+
+  <text x="32" y="38" font-size="19" font-weight="650">VMI Purevent</text>
+  <g font-size="14" font-weight="550">
+    <text x="235" y="37" class="muted">Pilotage</text>
+    <text x="348" y="37" class="muted">Chauffe et sondes</text>
+    <text x="518" y="37" fill="#59b8ff">Entretien</text>
+    <rect x="502" y="59" width="94" height="3" rx="1.5" fill="#59b8ff"/>
+  </g>
+  <rect x="1152" y="16" width="256" height="30" rx="15" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.1"/>
+  <text x="1280" y="35" text-anchor="middle" font-size="11.5" font-weight="600" class="muted">MAQUETTE · DONNÉES FICTIVES</text>
+
+  <!-- =================================================================== -->
+  <!-- COLONNE GAUCHE : Filtre et entretien (#39ae94)                      -->
+  <!-- =================================================================== -->
+  <rect x="28" y="84" width="676" height="448" rx="18" fill="#39ae94" fill-opacity="0.13" stroke="#39ae94" stroke-opacity="0.24"/>
+
+  <!-- Heading Filtre et entretien -->
+  <circle cx="58" cy="116" r="10" fill="#39ae94" fill-opacity="0.24"/>
+  <rect x="53" y="111" width="10" height="10" rx="1.5" fill="none" stroke="#5ad6ba" stroke-width="1.6"/>
+  <text x="78" y="122" class="heading">Filtre et entretien</text>
+
+  <!-- Carte purevent-filter-autonomy (mode full, exemple 72 % Bon état) -->
+  <rect class="tile" x="44" y="138" width="644" height="304" rx="14"/>
+
+  <!-- En-tête de la carte filtre -->
+  <circle cx="80" cy="174" r="18" fill="#3aa76d" fill-opacity="0.18"/>
+  <rect x="73" y="167" width="14" height="14" rx="2" fill="none" stroke="#3aa76d" stroke-width="1.9"/>
+  <line x1="76" y1="171" x2="84" y2="171" stroke="#3aa76d" stroke-width="1.5"/>
+  <line x1="76" y1="174" x2="84" y2="174" stroke="#3aa76d" stroke-width="1.5"/>
+  <line x1="76" y1="177" x2="84" y2="177" stroke="#3aa76d" stroke-width="1.5"/>
+  <text x="110" y="170" font-size="15.5" font-weight="650">Autonomie du filtre</text>
+  <text x="110" y="188" font-size="12.5" class="muted">Renouvellement · cycle 365 j</text>
+
+  <!-- Pastille statut Bon état -->
+  <rect x="572" y="160" width="96" height="26" rx="13" fill="#3aa76d" fill-opacity="0.18"/>
+  <text x="620" y="177" text-anchor="middle" font-size="12" font-weight="650" fill="#46c982">Bon état</text>
+
+  <!-- Jauge SVG vectorielle (centrée en x=366, y=322, r=104) -->
+  <!-- Track fond -->
+  <path d="M 262 322 A 104 104 0 0 1 470 322" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="16" stroke-linecap="round"/>
+  <!-- Zone rouge 0..15% -->
+  <path d="M 262 322 A 104 104 0 0 1 273.3 274.8" fill="none" stroke="#e04f44" stroke-opacity="0.32" stroke-width="14" stroke-linecap="round"/>
+  <!-- Zone ambre 15..40% -->
+  <path d="M 278.4 265.7 A 104 104 0 0 1 333.9 223.1" fill="none" stroke="#f0a21c" stroke-opacity="0.32" stroke-width="14" stroke-linecap="round"/>
+  <!-- Zone verte 40..100% -->
+  <path d="M 344.2 220.3 A 104 104 0 0 1 470 322" fill="none" stroke="#3aa76d" stroke-opacity="0.32" stroke-width="14" stroke-linecap="round"/>
+  <!-- Arc actif 0..72% (angle = 0.72*pi = 129.6° -> x = 366 - 104*cos(129.6°) = 432.3, y = 322 - 104*sin(129.6°) = 241.9) -->
+  <path d="M 262 322 A 104 104 0 0 1 432.3 241.9" fill="none" stroke="#3aa76d" stroke-width="14" stroke-linecap="round"/>
+  <!-- Halo + curseur -->
+  <circle cx="432.3" cy="241.9" r="14" fill="#3aa76d" fill-opacity="0.24"/>
+  <circle cx="432.3" cy="241.9" r="7.5" fill="#1c2333" stroke="#3aa76d" stroke-width="4"/>
+
+  <!-- Valeur centrale -->
+  <text x="366" y="304" text-anchor="middle" font-size="40" font-weight="700" fill="#46c982">72 %</text>
+  <text x="366" y="328" text-anchor="middle" font-size="13.5" class="muted">Filtre restant</text>
+
+  <!-- Pied de carte : 3 indicateurs -->
+  <line x1="64" y1="362" x2="668" y2="362" stroke="#ffffff" stroke-opacity="0.09"/>
+  <line x1="265" y1="376" x2="265" y2="424" stroke="#ffffff" stroke-opacity="0.09"/>
+  <line x1="467" y1="376" x2="467" y2="424" stroke="#ffffff" stroke-opacity="0.09"/>
+
+  <text x="164" y="395" text-anchor="middle" font-size="16" font-weight="650">257 j</text>
+  <text x="164" y="416" text-anchor="middle" font-size="12.5" class="muted">~29 août</text>
+
+  <text x="366" y="395" text-anchor="middle" font-size="16" font-weight="650">15 sem.</text>
+  <text x="366" y="416" text-anchor="middle" font-size="12.5" class="muted">depuis entretien</text>
+
+  <text x="568" y="395" text-anchor="middle" font-size="16" font-weight="650">28 %</text>
+  <text x="568" y="416" text-anchor="middle" font-size="12.5" class="muted">encrassement</text>
+
+  <!-- Ligne inférieure alignée : En service depuis (6 cols) + Vitesse moteur (6 cols) -->
+  <rect class="tile" x="44" y="454" width="316" height="62" rx="14"/>
+  <circle cx="74" cy="485" r="18" fill="#39ae94" fill-opacity="0.2"/>
+  <circle cx="74" cy="485" r="7.5" fill="none" stroke="#4fd1b5" stroke-width="1.9"/>
+  <path d="M74 481v4l3 2" fill="none" stroke="#4fd1b5" stroke-width="1.9" stroke-linecap="round"/>
+  <text x="104" y="481" class="tile-title">En service depuis</text>
+  <text x="104" y="499" class="tile-sub">1 an, 6 mois et 12 jours</text>
+
+  <rect class="tile" x="372" y="454" width="316" height="62" rx="14"/>
+  <circle cx="402" cy="485" r="18" fill="#26a69a" fill-opacity="0.2"/>
+  <path d="M394 490a9 9 0 1 1 16 0M402 486l5-5" fill="none" stroke="#48cfc1" stroke-width="1.9" stroke-linecap="round"/>
+  <text x="432" y="481" class="tile-title">Vitesse moteur</text>
+  <text x="432" y="499" class="tile-sub">Vitesse 3</text>
+
+  <!-- =================================================================== -->
+  <!-- COLONNE DROITE : Liaison EnOcean (#7789ee)                          -->
+  <!-- =================================================================== -->
+  <rect x="724" y="84" width="688" height="314" rx="18" fill="#7789ee" fill-opacity="0.13" stroke="#7789ee" stroke-opacity="0.22"/>
+
+  <!-- Heading Liaison EnOcean -->
+  <circle cx="754" cy="116" r="10" fill="#7789ee" fill-opacity="0.24"/>
+  <circle cx="754" cy="116" r="3" fill="#9fb0ff"/>
+  <text x="774" y="122" class="heading">Liaison EnOcean</text>
+
+  <!-- Dernières données reçues (12 cols) -->
+  <rect class="tile" x="740" y="138" width="656" height="62" rx="14"/>
+  <circle cx="770" cy="169" r="18" fill="#2196f3" fill-opacity="0.2"/>
+  <circle cx="770" cy="169" r="7.5" fill="none" stroke="#53b0ff" stroke-width="1.9"/>
+  <path d="M770 165v4l3 2" fill="none" stroke="#53b0ff" stroke-width="1.9" stroke-linecap="round"/>
+  <text x="800" y="165" class="tile-title">Dernières données reçues</text>
+  <text x="800" y="183" class="tile-sub">Il y a 18 secondes</text>
+
+  <!-- Signal du caisson (6 cols) | Pile Assistant (6 cols) -->
+  <rect class="tile" x="740" y="212" width="322" height="62" rx="14"/>
+  <circle cx="770" cy="243" r="18" fill="#2196f3" fill-opacity="0.2"/>
+  <path d="M763 249v-3M768 249v-6M773 249v-9M778 249v-12" stroke="#53b0ff" stroke-width="2" stroke-linecap="round"/>
+  <text x="800" y="239" class="tile-title">Signal du caisson</text>
+  <text x="800" y="257" class="tile-sub">-72 dBm</text>
+
+  <rect class="tile" x="1074" y="212" width="322" height="62" rx="14"/>
+  <circle cx="1104" cy="243" r="18" fill="#26a69a" fill-opacity="0.2"/>
+  <rect x="1098" y="236" width="12" height="15" rx="2" fill="none" stroke="#48cfc1" stroke-width="1.9"/>
+  <rect x="1101" y="233" width="6" height="3" rx="1" fill="#48cfc1"/>
+  <text x="1134" y="239" class="tile-title">Pile Assistant</text>
+  <text x="1134" y="257" class="tile-sub">88 %</text>
+
+  <!-- Actualiser les données (12 cols) -->
+  <rect class="tile" x="740" y="286" width="656" height="62" rx="14"/>
+  <circle cx="770" cy="317" r="18" fill="#2196f3" fill-opacity="0.2"/>
+  <path d="M776 314a7 7 0 1 0 1 6M776 309v5h-5" fill="none" stroke="#53b0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="800" y="322" class="tile-title">Actualiser les données</text>
+
+  <!-- Encadré légende discret en bas à droite -->
+  <rect x="724" y="418" width="688" height="114" rx="18" fill="#ffffff" fill-opacity="0.03" stroke="#ffffff" stroke-opacity="0.07"/>
+  <text x="750" y="452" font-size="14" font-weight="600" fill="#dbe4f5">Seuils de couleur de la jauge filtre</text>
+  <circle cx="758" cy="482" r="5" fill="#3aa76d"/>
+  <text x="772" y="486" font-size="13" class="muted">≥ 40 % · Bon état</text>
+  <circle cx="942" cy="482" r="5" fill="#f0a21c"/>
+  <text x="956" y="486" font-size="13" class="muted">15 – 39 % · À prévoir</text>
+  <circle cx="1148" cy="482" r="5" fill="#e04f44"/>
+  <text x="1162" y="486" font-size="13" class="muted">&lt; 15 % · À remplacer bientôt</text>
+  <text x="750" y="514" font-size="12" class="muted">Cliquer sur la carte filtre ou « En service depuis » ouvre le détail et l’historique Home Assistant.</text>
+</svg>

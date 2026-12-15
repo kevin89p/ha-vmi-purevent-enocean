@@ -99,6 +99,10 @@ La carte **Autonomie du filtre** calcule séparément les jours estimés (ainsi 
 
 La carte **En service depuis** convertit les jours de fonctionnement transmis par le caisson en années, mois et jours entiers (en omettant les composantes nulles). Elle utilise des années de 365 jours, réparties en douze mois moyens dont le début est arrondi au jour près.
 
-## Visuel de présentation
+## Visuels de présentation
 
-`docs/assets/dashboard-preview.svg` est une maquette vectorielle reprenant l’organisation visuelle du tableau de bord du projet. Les valeurs sont fictives. Les captures originales contenant une identité, un avatar ou des mesures domestiques ne sont pas redistribuées.
+`docs/assets/dashboard-preview.svg` (vue **Pilotage**) et `docs/assets/maintenance-preview.svg` (vue **Entretien**) sont des maquettes vectorielles reprenant fidèlement l’organisation visuelle et les cartes générées par l’intégration. Les valeurs sont fictives. Les captures originales contenant une identité, un avatar ou des mesures domestiques ne sont pas redistribuées.
+
+![Maquette de la vue Pilotage, données fictives](assets/dashboard-preview.svg)
+
+![Maquette de la vue Entretien, données fictives](assets/maintenance-preview.svg)
