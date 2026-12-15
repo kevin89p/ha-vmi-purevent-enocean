@@ -4,7 +4,7 @@ Une intégration Home Assistant locale dédiée à la **VMI Purevent de Ventilai
 
 ![Maquette de la vue Pilotage du tableau de bord Purevent, données fictives](docs/assets/dashboard-preview.svg)
 
-**Version `0.2.1`.** Correctifs post-audit (`binary_sensor`, trame `CMD=7`/`OUVHYDR`, détection USB FTDI, bouton `REFRESH_DATA`, traductions) sur la base de la refonte `0.2.0` (« Filtre et entretien », compatibilité HA 2027.x, cache-busting). [Matrice de validation](docs/validation.md)
+**Version `0.3.0`.** Capteurs natifs **Filtre restant (%)**, **Autonomie filtre (j)** et **Défaut caisson**, reconfiguration USB sans ré-appairage (`ReconfigureFlow`), alerte conditionnelle `CERR1`/`CERR2` dans la vue **Entretien**, préservation du thème/fond lors de la mise à jour du tableau de bord, allègement du code hérité et contrôle `ruff` en CI. [Historique complet](CHANGELOG.md) · [Matrice de validation](docs/validation.md)
 
 ## Ce que contient le dépôt
 
@@ -33,7 +33,7 @@ Consulter le [guide d’installation](docs/installation.md) avant de remplacer u
 
 ### Dépôt personnalisé HACS / Marketplace
 
-Ajouter `https://github.com/kevin89p/ha-vmi-purevent-enocean` comme dépôt personnalisé de type **Intégration** dans HACS / Marketplace, puis installer la dernière release (`v0.2.0` ou ultérieure) et redémarrer Home Assistant.
+Ajouter `https://github.com/kevin89p/ha-vmi-purevent-enocean` comme dépôt personnalisé de type **Intégration** dans HACS / Marketplace, puis installer la dernière release (`v0.3.0` ou ultérieure) et redémarrer Home Assistant.
 
 Le domaine interne reste `enocean` pour conserver les identifiants des installations issues de la version historique d’EnOcean Extended : c’est un **remplacement**, pas une seconde intégration à installer en parallèle. Si vous migrez depuis EnOcean Extended, consultez la section dédiée dans le [guide d’installation](docs/installation.md#remplacement-depuis-enocean-extended-hacs).
 
@@ -53,7 +53,9 @@ La vue de pilotage superpose le débit et les températures sur **24 h**, avec u
 
 ```sh
 python3 -m pip install -r requirements-dev.txt
+ruff check custom_components tests tools
 python3 -m unittest discover -s tests -v
+node --test tests/purevent_history_chart.test.js
 python3 tools/check_repository.py
 ```
 

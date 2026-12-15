@@ -9,48 +9,46 @@ import contextlib
 from dataclasses import dataclass
 from datetime import UTC, datetime
 import struct
-
-import voluptuous as vol
+from time import monotonic
 
 from homeassistant.components.sensor import (
-    PLATFORM_SCHEMA as SENSOR_PLATFORM_SCHEMA,
-    ConfigEntry,
     RestoreSensor,
     SensorDeviceClass,
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import (
-    CONF_DEVICE_CLASS,
-    CONF_ID,
-    CONF_NAME,
-    CONF_UNIT_OF_MEASUREMENT,
-    PERCENTAGE,
-    STATE_CLOSED,
-    STATE_OPEN,
-    UnitOfPower,
-    UnitOfTemperature,
-)
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import config_validation as cv, template
+from homeassistant.helpers import template
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import EntityCategory  # type: ignore[attr-defined]
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DATA_ENOCEAN, LOGGER, SIGNAL_RECEIVE_MESSAGE
+from .const import (
+    DATA_ENOCEAN,
+    LOGGER,
+    SIGNAL_OPTIONS_UPDATED,
+    SIGNAL_RECEIVE_MESSAGE,
+)
 from .entity import (
     DynamicEnoceanEntity,
     EnOceanEntity,
     async_create_entities_from_eep,
     format_device_id_hex,
 )
-from .types import EEPEntityDef
 from .purevent import (
     BYPASS_HYDROR_FIELDS,
+    DEFAULT_FILTER_REPLACEMENT_DAYS,
+    FILTER_AUTONOMY_DAYS_FIELD,
+    FILTER_REMAINING_FIELD,
+    FILTER_REPLACEMENT_DAYS,
     PROBE_POSITIONS,
     PUREVENT_RORG,
     RADIO_DIAGNOSTICS,
     TELEMETRY_FIELDS,
+    filter_autonomy_days,
+    filter_remaining_percent,
     is_bypass_hydror_packet,
     is_telemetry_packet,
     msc_command,
@@ -59,20 +57,9 @@ from .purevent import (
     raw_field,
     season_code,
 )
+from .types import EEPEntityDef
 
-CONF_MAX_TEMP = "max_temp"
-CONF_MIN_TEMP = "min_temp"
-CONF_RANGE_FROM = "range_from"
-CONF_RANGE_TO = "range_to"
-CONF_DATA_FIELD = "data_field"
-CONF_AUTO_DISCOVER = "auto_discover"
-
-DEFAULT_NAME = "EnOcean sensor"
-
-SENSOR_TYPE_HUMIDITY = "humidity"
-SENSOR_TYPE_POWER = "powersensor"
-SENSOR_TYPE_TEMPERATURE = "temperature"
-SENSOR_TYPE_WINDOWHANDLE = "windowhandle"
+LAST_DATA_DEBOUNCE_SECONDS = 5.0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -80,90 +67,20 @@ class EnOceanSensorEntityDescription(SensorEntityDescription):
     """Describes EnOcean sensor entity."""
 
 
-SENSOR_DESC_TEMPERATURE = EnOceanSensorEntityDescription(
-    key=SENSOR_TYPE_TEMPERATURE,
-    name="Temperature",
-    native_unit_of_measurement=UnitOfTemperature.CELSIUS,
-    device_class=SensorDeviceClass.TEMPERATURE,
-    state_class=SensorStateClass.MEASUREMENT,
-)
-
-SENSOR_DESC_HUMIDITY = EnOceanSensorEntityDescription(
-    key=SENSOR_TYPE_HUMIDITY,
-    name="Humidity",
-    native_unit_of_measurement=PERCENTAGE,
-    device_class=SensorDeviceClass.HUMIDITY,
-    state_class=SensorStateClass.MEASUREMENT,
-)
-
-SENSOR_DESC_POWER = EnOceanSensorEntityDescription(
-    key=SENSOR_TYPE_POWER,
-    name="Power",
-    native_unit_of_measurement=UnitOfPower.WATT,
-    device_class=SensorDeviceClass.POWER,
-    state_class=SensorStateClass.MEASUREMENT,
-)
-
-SENSOR_DESC_WINDOWHANDLE = EnOceanSensorEntityDescription(
-    key=SENSOR_TYPE_WINDOWHANDLE,
-    name="WindowHandle",
-    translation_key="window_handle",
-)
-
-
-PLATFORM_SCHEMA = SENSOR_PLATFORM_SCHEMA.extend(
-    {
-        vol.Required(CONF_ID): vol.All(cv.ensure_list, [vol.Coerce(int)]),
-        vol.Optional(CONF_NAME, default=DEFAULT_NAME): cv.string,
-        vol.Optional(CONF_DEVICE_CLASS, default=SENSOR_TYPE_POWER): cv.string,
-        vol.Optional(CONF_MAX_TEMP, default=40): vol.Coerce(int),
-        vol.Optional(CONF_MIN_TEMP, default=0): vol.Coerce(int),
-        vol.Optional(CONF_RANGE_FROM, default=255): cv.positive_int,
-        vol.Optional(CONF_RANGE_TO, default=0): cv.positive_int,
-        vol.Optional(CONF_UNIT_OF_MEASUREMENT): cv.string,
-        vol.Optional(CONF_DATA_FIELD): cv.string,
-        vol.Optional(CONF_AUTO_DISCOVER, default=False): cv.boolean,
-    }
-)
-
-
 def _select_sensor_class(entity_def: EEPEntityDef):
-    """Select appropriate sensor class based on entity definition.
-
-    This factory function routes entities to specialized sensor classes
-    when they require custom behavior beyond the generic DynamicEnOceanSensor.
-
-    Current routing:
-    - RSSI sensors: EnOceanRSSISensor (subscribes to dongle RSSI updates)
-    - LAST_DATA_RECEIVED: LastDataReceivedSensor (tracks packet timestamp)
-    - Other sensors: DynamicEnOceanSensor (generic EEP parser-based sensor)
-
-    Future extensions could route:
-    - Specific device classes needing custom state handling
-    - Sensors requiring specialized update logic
-    - Entities with complex value transformations
-
-    Args:
-        entity_def: Entity definition from EEP profile containing data_field,
-                   device_class, and other metadata
-
-    Returns:
-        The appropriate sensor class for the entity
-    """
-    # RSSI sensors use dedicated class with dongle subscription
+    """Select appropriate sensor class based on entity definition."""
     if entity_def.data_field == "RSSI":
         return EnOceanRSSISensor
 
-    # Last data received timestamp sensor
     if entity_def.data_field == "LAST_DATA_RECEIVED":
         return LastDataReceivedSensor
 
-    # Future: Add more specialized routing here based on:
-    # - entity_def.device_class (e.g., specific handling for certain types)
-    # - entity_def.data_field patterns
-    # - entity_def.rorg/func/type combinations
+    if entity_def.data_field == FILTER_REMAINING_FIELD:
+        return PureventFilterRemainingSensor
 
-    # Default: Use dynamic parser for all standard sensors
+    if entity_def.data_field == FILTER_AUTONOMY_DAYS_FIELD:
+        return PureventFilterDaysSensor
+
     return DynamicEnOceanSensor
 
 
@@ -180,6 +97,11 @@ async def async_setup_entry(
         device_id, entities_list, rorg, rorg_func, rorg_type
     ):
         """Add sensor entities for a discovered device from EEP profile."""
+        def _kwargs_factory(ent):
+            if getattr(ent, "data_field", None) == FILTER_AUTONOMY_DAYS_FIELD:
+                return {"config_entry": config_entry}
+            return None
+
         await async_create_entities_from_eep(
             hass,
             config_entry,
@@ -191,6 +113,7 @@ async def async_setup_entry(
             platform_type="sensor",
             entity_class=DynamicEnOceanSensor,
             async_add_entities=async_add_entities,
+            entity_kwargs_factory=_kwargs_factory,
             entity_class_factory=_select_sensor_class,
         )
 
@@ -242,96 +165,6 @@ class EnOceanSensor(EnOceanEntity, RestoreSensor):
         await super().async_added_to_hass()
         if (sensor_data := await self.async_get_last_sensor_data()) is not None:
             self._attr_native_value = sensor_data.native_value
-
-
-class EnOceanTemperatureSensor(EnOceanSensor):
-    """Representation of an EnOcean temperature sensor device.
-
-    EEPs (EnOcean Equipment Profiles):
-    - A5-02-01 to A5-02-1B (Delta offset are not supported)
-    - A5-04-01 (Temp. and Humidity Sensor, Range 0°C to +40°C and 0% to 100%)
-    - A5-04-02 (Temp. and Humidity Sensor, Range -20°C to +60°C and 0% to 100%)
-    - A5-10-10 (Temp. and Humidity Sensor and Set Point)
-    - A5-10-12 (Temp. and Humidity Sensor, Set Point and Occupancy Control)
-    - 10 Bit Temp. Sensors are not supported (A5-02-20, A5-02-30)
-
-    For the following EEPs the scales must be set to "0 to 250":
-    - A5-04-01
-    - A5-04-02
-    - A5-10-10 to A5-10-14
-    """
-
-    def __init__(
-        self,
-        dev_id: list[int],
-        dev_name: str,
-        description: EnOceanSensorEntityDescription,
-        *,
-        scale_min: int,
-        scale_max: int,
-        range_from: int,
-        range_to: int,
-    ) -> None:
-        """Initialize the EnOcean temperature sensor device."""
-        super().__init__(dev_id, dev_name, description)
-        self._scale_min = scale_min
-        self._scale_max = scale_max
-        self.range_from = range_from
-        self.range_to = range_to
-
-    @callback
-    def value_changed(self, packet):
-        """Update the internal state of the sensor."""
-        if packet.data[0] != 0xA5:
-            return
-        temp_scale = self._scale_max - self._scale_min
-        temp_range = self.range_to - self.range_from
-        raw_val = packet.data[3]
-        temperature = temp_scale / temp_range * (raw_val - self.range_from)
-        temperature += self._scale_min
-        self._attr_native_value = round(temperature, 1)
-        self.schedule_update_ha_state()
-
-
-class EnOceanHumiditySensor(EnOceanSensor):
-    """Representation of an EnOcean humidity sensor device.
-
-    EEPs (EnOcean Equipment Profiles):
-    - A5-04-01 (Temp. and Humidity Sensor, Range 0°C to +40°C and 0% to 100%)
-    - A5-04-02 (Temp. and Humidity Sensor, Range -20°C to +60°C and 0% to 100%)
-    - A5-10-10 to A5-10-14 (Room Operating Panels)
-    """
-
-    @callback
-    def value_changed(self, packet):
-        """Update the internal state of the sensor."""
-        if packet.rorg != 0xA5:
-            return
-        humidity = packet.data[2] * 100 / 250
-        self._attr_native_value = round(humidity, 1)
-        self.schedule_update_ha_state()
-
-
-class EnOceanWindowHandle(EnOceanSensor):
-    """Representation of an EnOcean window handle device.
-
-    EEPs (EnOcean Equipment Profiles):
-    - F6-10-00 (Mechanical handle / Hoppe AG)
-    """
-
-    @callback
-    def value_changed(self, packet):
-        """Update the internal state of the sensor."""
-        action = (packet.data[1] & 0x70) >> 4
-
-        if action == 0x07:
-            self._attr_native_value = STATE_CLOSED
-        if action in (0x04, 0x06):
-            self._attr_native_value = STATE_OPEN
-        if action == 0x05:
-            self._attr_native_value = "tilt"
-
-        self.schedule_update_ha_state()
 
 
 class EnOceanRSSISensor(EnOceanSensor):
@@ -638,13 +471,120 @@ class LastDataReceivedSensor(DynamicEnOceanSensor):
         # Set entity category to diagnostic
         if not self._attr_entity_category:
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
+        self._last_written: float | None = None
 
     @callback
     def value_changed(self, packet):
-        """Update timestamp when any packet arrives from this device."""
-
-        # Store current UTC timestamp
+        """Update timestamp when any packet arrives, debounced per burst."""
+        now_monotonic = monotonic()
+        if (
+            self._last_written is not None
+            and now_monotonic - self._last_written < LAST_DATA_DEBOUNCE_SECONDS
+        ):
+            return
+        self._last_written = now_monotonic
         self._attr_native_value = datetime.now(UTC)
+        self.schedule_update_ha_state()
+
+
+class PureventFilterRemainingSensor(DynamicEnOceanSensor):
+    """Derived sensor exposing remaining filter percentage (100 - IEFIL)."""
+
+    @callback
+    def value_changed(self, packet) -> None:
+        """Update remaining filter life when a packet carries IEFIL."""
+        if not getattr(packet, "parsed", None) or "IEFIL" not in packet.parsed:
+            return
+        remaining = filter_remaining_percent(packet.parsed)
+        if remaining is None and not is_telemetry_packet(packet.data):
+            return
+        self._attr_native_value = remaining
+        self.schedule_update_ha_state()
+
+
+class PureventFilterDaysSensor(DynamicEnOceanSensor):
+    """Derived sensor exposing estimated filter autonomy in days from NBSDMAINT."""
+
+    def __init__(
+        self,
+        dev_id: list[int],
+        dev_name: str,
+        rorg: int,
+        rorg_func: int,
+        rorg_type: int,
+        data_field: str,
+        device_class: SensorDeviceClass | str | None = None,
+        fields: EEPEntityDef | None = None,
+        attr_name: str | None = None,
+        config_entry: ConfigEntry | None = None,
+    ) -> None:
+        """Initialize the estimated filter autonomy sensor."""
+        super().__init__(
+            dev_id=dev_id,
+            dev_name=dev_name,
+            rorg=rorg,
+            rorg_func=rorg_func,
+            rorg_type=rorg_type,
+            data_field=data_field,
+            device_class=device_class,
+            fields=fields,
+            attr_name=attr_name,
+        )
+        self._config_entry = config_entry
+        self._last_weeks: int | None = None
+        self._attr_extra_state_attributes = {
+            "cycle_renouvellement_jours": self._replacement_days(),
+        }
+
+    def _replacement_days(self) -> int:
+        if self._config_entry is None:
+            return DEFAULT_FILTER_REPLACEMENT_DAYS
+        raw = self._config_entry.options.get(
+            FILTER_REPLACEMENT_DAYS, DEFAULT_FILTER_REPLACEMENT_DAYS
+        )
+        try:
+            days = int(raw)
+        except (TypeError, ValueError):
+            return DEFAULT_FILTER_REPLACEMENT_DAYS
+        return days if days >= 1 else DEFAULT_FILTER_REPLACEMENT_DAYS
+
+    async def async_added_to_hass(self) -> None:
+        """Restore state and recalculate immediately when options change."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass, SIGNAL_OPTIONS_UPDATED, self._options_updated
+            )
+        )
+
+    @callback
+    def _options_updated(self, entry_id: str) -> None:
+        if self._config_entry is not None and entry_id != self._config_entry.entry_id:
+            return
+        replacement_days = self._replacement_days()
+        self._attr_extra_state_attributes = {
+            "cycle_renouvellement_jours": replacement_days,
+        }
+        if self._last_weeks is not None:
+            self._attr_native_value = max(0, replacement_days - 7 * self._last_weeks - 3)
+        self.schedule_update_ha_state()
+
+    @callback
+    def value_changed(self, packet) -> None:
+        """Update estimated days remaining when a packet carries NBSDMAINT."""
+        if not getattr(packet, "parsed", None) or "NBSDMAINT" not in packet.parsed:
+            return
+        replacement_days = self._replacement_days()
+        days = filter_autonomy_days(packet.parsed, replacement_days)
+        if days is None:
+            return
+        weeks_val = raw_field(packet.parsed, "NBSDMAINT")
+        if isinstance(weeks_val, (int, float)) and not isinstance(weeks_val, bool):
+            self._last_weeks = int(weeks_val)
+        self._attr_native_value = days
+        self._attr_extra_state_attributes = {
+            "cycle_renouvellement_jours": replacement_days,
+        }
         self.schedule_update_ha_state()
 
 

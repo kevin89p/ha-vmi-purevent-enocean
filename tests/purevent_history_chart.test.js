@@ -82,3 +82,35 @@ test("operating days become natural whole service durations with localized plura
   assert.equal(formatServiceDuration("unavailable", true), "—");
   assert.equal(formatServiceDuration("-1", true), "—");
 });
+
+const setupSource = readFileSync(
+  join(__dirname, "../custom_components/enocean/dashboard_setup.js"), "utf8",
+);
+const { preserveDashboardAppearance } = runInNewContext(
+  setupSource + "\n({ preserveDashboardAppearance });",
+  { HTMLElement: class {}, customElements: { define: () => {} } },
+);
+
+test("dashboard update preserves custom dashboard and per-view theme and background", () => {
+  const next = {
+    title: "VMI Purevent",
+    views: [
+      { path: "pilotage", title: "Pilotage", sections: [] },
+      { path: "entretien", title: "Entretien", sections: [] },
+    ],
+  };
+  const saved = {
+    title: "VMI Purevent",
+    background: "linear-gradient(160deg, #081226 0%, #1b1740 45%, #3b1736 100%) fixed",
+    views: [
+      { path: "pilotage", theme: "meteo_glass", background: "linear-gradient(160deg, #081226 0%, #3b1736 100%)" },
+      { path: "entretien", theme: "meteo_glass" },
+    ],
+  };
+  const merged = preserveDashboardAppearance(next, saved);
+  assert.equal(merged.background, saved.background);
+  assert.equal(merged.views[0].theme, "meteo_glass");
+  assert.equal(merged.views[0].background, saved.views[0].background);
+  assert.equal(merged.views[1].theme, "meteo_glass");
+  assert.equal(merged.views[1].background, undefined);
+});

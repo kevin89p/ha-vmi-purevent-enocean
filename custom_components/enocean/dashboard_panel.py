@@ -14,7 +14,11 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .const import DOMAIN, INTEGRATION_VERSION
 from .dashboard import DASHBOARD_TITLE, build_dashboard
-from .purevent import EXPERIMENTAL_COMMANDS
+from .purevent import (
+    DEFAULT_FILTER_REPLACEMENT_DAYS,
+    EXPERIMENTAL_COMMANDS,
+    FILTER_REPLACEMENT_DAYS,
+)
 
 PANEL_PATH = "purevent-dashboard-setup"
 PANEL_MODULE = "/api/enocean/purevent-dashboard-setup.js"
@@ -115,9 +119,15 @@ def websocket_dashboard(hass, connection, msg):
     ), None)
     caissons, assistants = _dashboard_devices(hass, entry.entry_id) if entry else ({}, {})
     if "caisson" not in msg:
+        filter_days = (
+            entry.options.get(FILTER_REPLACEMENT_DAYS, DEFAULT_FILTER_REPLACEMENT_DAYS)
+            if entry
+            else DEFAULT_FILTER_REPLACEMENT_DAYS
+        )
         connection.send_result(msg["id"], {
             "caissons": _device_choices(caissons, DASHBOARD_TITLE),
             "assistants": _device_choices(assistants, "Assistant VMI"),
+            "filter_replacement_days": filter_days,
         })
         return
 

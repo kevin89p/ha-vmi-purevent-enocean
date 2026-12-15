@@ -5,6 +5,7 @@ from __future__ import annotations
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DATA_ENOCEAN, ENOCEAN_DONGLE, LOGGER
@@ -220,6 +221,10 @@ class CommandTemplateButton(DynamicEnoceanEntity, ButtonEntity):
                 self._attr_name,
             )
             return
+
+        dongle = self.hass.data.get(DATA_ENOCEAN, {}).get(ENOCEAN_DONGLE)
+        if dongle is None or not getattr(dongle, "base_id", None):
+            raise HomeAssistantError("La clé EnOcean est indisponible.")
 
         # Send the command off the event loop using _send_message
         await self.hass.async_add_executor_job(

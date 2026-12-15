@@ -24,7 +24,12 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from .const import DATA_ENOCEAN, LOGGER
 from .eep_devices import EEPEntityDef
 from .entity import DynamicEnoceanEntity, EnOceanEntity, async_create_entities_from_eep
-from .purevent import PUREVENT_RORG, binary_state
+from .purevent import (
+    CAISSON_ERROR_FIELD,
+    PUREVENT_RORG,
+    binary_state,
+    caisson_error_status,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -67,6 +72,11 @@ async def async_setup_entry(
     ):
         """Add binary sensor entities for a discovered device from EEP profile."""
 
+        def _binary_class_factory(ent: EEPEntityDef | None):
+            if getattr(ent, "data_field", None) == CAISSON_ERROR_FIELD:
+                return PureventErrorBinarySensor
+            return DynamicEnOceanBinarySensor
+
         await async_create_entities_from_eep(
             hass,
             config_entry,
@@ -79,6 +89,7 @@ async def async_setup_entry(
             entity_class=DynamicEnOceanBinarySensor,
             async_add_entities=async_add_entities,
             entity_kwargs_factory=None,
+            entity_class_factory=_binary_class_factory,
         )
 
     # Register the callback in the platform callbacks registry
@@ -263,3 +274,20 @@ class DynamicEnOceanBinarySensor(DynamicEnoceanEntity, BinarySensorEntity, Resto
                 self._attr_name,
                 err,
             )
+
+
+class PureventErrorBinarySensor(DynamicEnOceanBinarySensor):
+    """Diagnostic problem sensor active whenever CERR1 or CERR2 reports an error (!= 255)."""
+
+    @callback
+    def value_changed(self, packet) -> None:
+        """Update problem state from CERR1/CERR2 without overwriting on partial frames."""
+        if not getattr(packet, "parsed", None):
+            return
+        status = caisson_error_status(packet.parsed)
+        if status is None:
+            return
+        has_error, active_codes = status
+        self._attr_is_on = has_error
+        self._attr_extra_state_attributes = {"codes_erreur": active_codes}
+        self.schedule_update_ha_state()

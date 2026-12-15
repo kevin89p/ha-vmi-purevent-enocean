@@ -132,12 +132,15 @@ class PureventDashboardSetup extends HTMLElement {
 
   async loadDevices() {
     try {
-      const { caissons, assistants } = await this.homeAssistant.callWS({
+      const { caissons, assistants, filter_replacement_days } = await this.homeAssistant.callWS({
         type: "enocean/purevent_dashboard",
       });
       if (!caissons.length) {
         this.status.textContent = this.strings.empty;
         return;
+      }
+      if (Number.isInteger(filter_replacement_days) && filter_replacement_days >= 1) {
+        this.form.elements.filter_interval.value = String(filter_replacement_days);
       }
       const unit = this.form.elements.caisson;
       const indoor = this.form.elements.assistant;
@@ -147,9 +150,18 @@ class PureventDashboardSetup extends HTMLElement {
       assistants.forEach(({ name, id }) => indoor.add(new Option(name, id)));
       indoor.parentElement.hidden = !assistants.length;
       if (assistants.length === 1 && caissons.length === 1) indoor.selectedIndex = 1;
-      const powerSensors = Object.values(this.homeAssistant.states).filter(
-        (state) => state.entity_id.startsWith("sensor.") && state.attributes.unit_of_measurement === "W",
+      const isVmiPower = (state) => /vmi|purevent|chauff/i.test(
+        `${state.entity_id} ${state.attributes.friendly_name ?? ""}`,
       );
+      const powerSensors = Object.values(this.homeAssistant.states)
+        .filter((state) => state.entity_id.startsWith("sensor.") && state.attributes.unit_of_measurement === "W")
+        .sort((a, b) => {
+          const rank = Number(isVmiPower(b)) - Number(isVmiPower(a));
+          if (rank !== 0) return rank;
+          return (a.attributes.friendly_name ?? a.entity_id).localeCompare(
+            b.attributes.friendly_name ?? b.entity_id,
+          );
+        });
       power.add(new Option(this.strings.noPower, ""));
       for (const { entity_id, attributes } of powerSensors) {
         power.add(new Option(attributes.friendly_name ?? entity_id, entity_id));
@@ -188,7 +200,10 @@ class PureventDashboardSetup extends HTMLElement {
       this.dashboard.href = `/${outcome.path}`;
       this.dashboard.hidden = false;
       if (outcome.existing) {
-        this.pendingUpdate = { url_path: outcome.path, config };
+        this.pendingUpdate = {
+          url_path: outcome.path,
+          config: preserveDashboardAppearance(config, outcome.savedConfig),
+        };
         this.updateButton.hidden = false;
       }
     } catch {
@@ -231,7 +246,7 @@ async function installDashboard(hass, config, anchors) {
       const saved = await hass.callWS({ type: "lovelace/config", url_path });
       const savedConfig = JSON.stringify(saved);
       if (anchors.some((entity) => savedConfig.includes(JSON.stringify(entity)))) {
-        return { path: url_path, existing: true };
+        return { path: url_path, existing: true, savedConfig: saved };
       }
     } catch (error) {
       if (error?.code !== "config_not_found" && error?.code !== "unauthorized") throw error;
@@ -263,6 +278,32 @@ async function installDashboard(hass, config, anchors) {
     show_in_sidebar: true,
   });
   return { path: url_path, existing: false };
+}
+
+function preserveDashboardAppearance(nextConfig, savedConfig) {
+  if (!savedConfig || typeof savedConfig !== "object") return nextConfig;
+  const merged = { ...nextConfig };
+  for (const key of ["theme", "background"]) {
+    if (savedConfig[key] !== undefined && merged[key] === undefined) {
+      merged[key] = savedConfig[key];
+    }
+  }
+  const savedViews = Array.isArray(savedConfig.views) ? savedConfig.views : [];
+  if (Array.isArray(nextConfig.views) && savedViews.length) {
+    const byPath = new Map(savedViews.filter((v) => v?.path).map((v) => [v.path, v]));
+    merged.views = nextConfig.views.map((view, index) => {
+      const previous = (view?.path && byPath.get(view.path)) || savedViews[index];
+      if (!previous || typeof previous !== "object") return view;
+      const updated = { ...view };
+      for (const key of ["theme", "background"]) {
+        if (previous[key] !== undefined && updated[key] === undefined) {
+          updated[key] = previous[key];
+        }
+      }
+      return updated;
+    });
+  }
+  return merged;
 }
 
 customElements.define(panelName, PureventDashboardSetup);

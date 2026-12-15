@@ -24,7 +24,11 @@ from homeassistant.helpers.selector import (
 from . import dongle
 from .const import DOMAIN, ERROR_INVALID_DONGLE_PATH, LOGGER
 from .dashboard_panel import PANEL_PATH, async_setup_dashboard_panel
-from .purevent import EXPERIMENTAL_COMMANDS
+from .purevent import (
+    DEFAULT_FILTER_REPLACEMENT_DAYS,
+    EXPERIMENTAL_COMMANDS,
+    FILTER_REPLACEMENT_DAYS,
+)
 
 
 class EnOceanFlowHandler(ConfigFlow, domain=DOMAIN):
@@ -123,15 +127,84 @@ class EnOceanFlowHandler(ConfigFlow, domain=DOMAIN):
         """Create an entry for the provided configuration."""
         return self.async_create_entry(title="EnOcean", data=user_input)
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Reconfigure the USB dongle path without losing paired devices."""
+        reconfigure_entry = self._get_reconfigure_entry()
+        current_device = reconfigure_entry.data.get(CONF_DEVICE)
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            selected = user_input[CONF_DEVICE]
+            if selected == self.MANUAL_PATH_VALUE:
+                return await self.async_step_reconfigure_manual()
+            if selected == current_device or await self.validate_enocean_conf(user_input):
+                return self.async_update_reload_and_abort(
+                    reconfigure_entry,
+                    data={**reconfigure_entry.data, CONF_DEVICE: selected},
+                )
+            errors = {CONF_DEVICE: ERROR_INVALID_DONGLE_PATH}
+
+        devices = await self.hass.async_add_executor_job(dongle.detect)
+        if current_device and current_device not in devices:
+            devices.insert(0, current_device)
+        if not devices:
+            return await self.async_step_reconfigure_manual()
+        devices.append(self.MANUAL_PATH_VALUE)
+
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_DEVICE, default=current_device): SelectSelector(
+                        SelectSelectorConfig(
+                            options=devices,
+                            translation_key="devices",
+                            mode=SelectSelectorMode.LIST,
+                        )
+                    )
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_reconfigure_manual(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Reconfigure the USB dongle path manually."""
+        reconfigure_entry = self._get_reconfigure_entry()
+        current_device = reconfigure_entry.data.get(CONF_DEVICE)
+        default_value = current_device
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            selected = user_input[CONF_DEVICE]
+            if selected == current_device or await self.validate_enocean_conf(user_input):
+                return self.async_update_reload_and_abort(
+                    reconfigure_entry,
+                    data={**reconfigure_entry.data, CONF_DEVICE: selected},
+                )
+            default_value = selected
+            errors = {CONF_DEVICE: ERROR_INVALID_DONGLE_PATH}
+
+        return self.async_show_form(
+            step_id="reconfigure_manual",
+            data_schema=vol.Schema(
+                {vol.Required(CONF_DEVICE, default=default_value): str}
+            ),
+            errors=errors,
+        )
+
 
 class PureventOptionsFlow(OptionsFlow):
-    """Offer the dashboard and preserve the experimental radio settings."""
+    """Offer the dashboard, filter cycle and experimental radio settings."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         return self.async_show_menu(
-            step_id="init", menu_options=["dashboard", "radio"]
+            step_id="init", menu_options=["dashboard", "filter", "radio"]
         )
 
     async def async_step_dashboard(self, user_input=None) -> ConfigFlowResult:
@@ -142,6 +215,26 @@ class PureventOptionsFlow(OptionsFlow):
             step_id="dashboard",
             description_placeholders={"dashboard_url": f"/{PANEL_PATH}"},
             last_step=True,
+        )
+
+    async def async_step_filter(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(
+                title="", data={**self.config_entry.options, **user_input}
+            )
+
+        return self.async_show_form(
+            step_id="filter",
+            data_schema=vol.Schema({
+                vol.Required(
+                    FILTER_REPLACEMENT_DAYS,
+                    default=self.config_entry.options.get(
+                        FILTER_REPLACEMENT_DAYS, DEFAULT_FILTER_REPLACEMENT_DAYS
+                    ),
+                ): vol.All(vol.Coerce(int), vol.Range(min=30, max=1095)),
+            }),
         )
 
     async def async_step_radio(

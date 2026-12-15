@@ -11,7 +11,7 @@
 | --- | --- |
 | Pilotage | Modes, Boost, Vacances, surventilation et débit fixe, mesures du caisson et de l’Assistant, résumé de l’autonomie du filtre, débit et températures sur 24 h, chauffe sur 7 jours |
 | Chauffe et sondes | Consignes électrique, Hydro’R et de soufflage, températures et humidités disponibles par sonde |
-| Entretien | Jauge d’autonomie du filtre, durée de service, vitesse, signal radio, dernière réception, pile de l’Assistant et actualisation des données |
+| Entretien | Alerte défaut caisson conditionnelle (`CERR1`/`CERR2`), jauge d’autonomie du filtre, durée de service, vitesse, signal radio, dernière réception, pile de l’Assistant et actualisation des données |
 
 Le tableau utilise les entités du registre, y compris celles renommées avant sa création. Les commutateurs de surventilation et de débit fixe deviennent des commandes lorsque l’option radio expérimentale est activée au moment de la création. Les graphiques utilisent l’historique de Home Assistant. Conservez au moins sept jours dans Recorder pour couvrir la vue de chauffe.
 
@@ -27,7 +27,7 @@ Le graphique sur 24 h affiche la température extérieure en aire verte transluc
 
 Le graphique sur 24 h affiche les températures à gauche et le débit à droite sur le même axe horaire. Les échelles se règlent sur les courbes visibles, par paliers de 10° pour les températures et de 100 m³/h pour le débit. L’axe des températures peut descendre sous zéro et celui du débit part de zéro. Les valeurs actuelles figurent au-dessus du tracé. Sélectionnez une valeur pour afficher ou masquer sa courbe. Le survol, le toucher et les flèches du clavier permettent de lire les mesures à un instant donné. La carte est incluse dans l’intégration.
 
-Le tableau est éditable dans Home Assistant. Une seconde ouverture de l’assistant pour le même caisson retrouve le tableau existant sans le modifier automatiquement, et propose un bouton dédié pour remplacer sa configuration par la dernière version si vous le souhaitez. Vous pouvez aussi ajuster les cartes directement dans l’éditeur.
+Le tableau est éditable dans Home Assistant. Une seconde ouverture de l’assistant pour le même caisson retrouve le tableau existant sans le modifier automatiquement, et propose un bouton dédié pour remplacer sa configuration par la dernière version en conservant le thème (`theme`) et le fond (`background`) déjà configurés sur le tableau et ses vues. Vous pouvez aussi ajuster les cartes directement dans l’éditeur.
 
 ## Modèle simple
 

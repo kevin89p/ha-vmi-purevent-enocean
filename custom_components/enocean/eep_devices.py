@@ -248,10 +248,6 @@ def _extract_eep_fields(
                 if offset_el and offset_el.text:
                     with contextlib.suppress(ValueError, TypeError):
                         offset = int(offset_el.text.strip(), 0)
-                size_el = element.find("size")
-                if size_el and size_el.text:
-                    with contextlib.suppress(ValueError, TypeError):
-                        size = int(size_el.text.strip(), 0)
                 entity_def = EEPEntityDef(
                     description=description,
                     rorg=rorg,
@@ -633,14 +629,12 @@ def get_entities_for_device(eep_profile: EepProfile) -> list[EEPEntityDef]:
 
     # Overlay YAML mapping overrides
     mapping = _load_eep_mapping()
-    mapping_applied = False
     rorg_entry = mapping.get(rorg)
     if rorg_entry:
         func_entry = rorg_entry.get(rorg_func)
         if func_entry:
             type_entry = func_entry.get(rorg_type)
             if type_entry and type_entry.get("entities"):
-                mapping_applied = True
                 entities = _overlay_mapping_overrides(
                     entities, type_entry, rorg, rorg_func, rorg_type
                 )

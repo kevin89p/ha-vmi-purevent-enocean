@@ -1,7 +1,8 @@
 {
   "config": {
     "abort": {
-      "invalid_dongle_path": "Invalid dongle path"
+      "invalid_dongle_path": "Invalid dongle path",
+      "reconfigure_successful": "USB dongle path updated."
     },
     "error": {
       "invalid_dongle_path": "No valid dongle found for this path"
@@ -25,6 +26,24 @@
           "device": "Path to your EnOcean USB dongle."
         },
         "description": "Enter the path to your EnOcean USB dongle."
+      },
+      "reconfigure": {
+        "data": {
+          "device": "USB dongle"
+        },
+        "data_description": {
+          "device": "Path to your EnOcean USB dongle."
+        },
+        "description": "Select the new USB dongle path. Paired Purevent devices are kept."
+      },
+      "reconfigure_manual": {
+        "data": {
+          "device": "USB dongle"
+        },
+        "data_description": {
+          "device": "Path to your EnOcean USB dongle."
+        },
+        "description": "Enter the new path to your EnOcean USB dongle. Paired Purevent devices are kept."
       }
     }
   },
@@ -45,12 +64,22 @@
         "title": "Purevent options",
         "menu_options": {
           "dashboard": "Create or update the Purevent dashboard",
+          "filter": "Filter replacement cycle",
           "radio": "Experimental radio commands"
         }
       },
       "dashboard": {
         "title": "Purevent dashboard",
         "description": "[Open the dashboard setup]({dashboard_url}) and select your unit."
+      },
+      "filter": {
+        "title": "Filter replacement cycle",
+        "data": {
+          "purevent_filter_replacement_days": "Replacement interval (days)"
+        },
+        "data_description": {
+          "purevent_filter_replacement_days": "Interval configured on the VMI unit (365 days for 12 months), used by the native filter autonomy sensor and dashboard wizard."
+        }
       },
       "radio": {
         "title": "Experimental radio commands",

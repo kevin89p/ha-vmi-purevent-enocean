@@ -1027,7 +1027,7 @@ class DiagnosticsTests(unittest.IsolatedAsyncioTestCase):
     def test_only_decoded_purevent_radio_updates_reception_age(self):
         dispatch = load_handler(
             "dongle.py", "_dispatch_received_packet", "EnOceanDongle",
-            SIGNAL_RECEIVE_MESSAGE="rx", dispatcher_send=Mock(),
+            SIGNAL_RECEIVE_MESSAGE="rx", async_dispatcher_send=Mock(),
         )
         state = diag.DiagnosticState()
         dongle = SimpleNamespace(
@@ -1142,15 +1142,23 @@ class AuditRegressionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sensor._attr_native_value, 94.0)
 
     async def test_command_template_button_runs_in_executor_with_private_eep_attrs(self):
-        press = load_handler("button.py", "async_press", "CommandTemplateButton", LOGGER=Mock())
+        press = load_handler(
+            "button.py", "async_press", "CommandTemplateButton",
+            LOGGER=Mock(), HomeAssistantError=RuntimeError,
+            DATA_ENOCEAN="enocean", ENOCEAN_DONGLE="dongle",
+        )
         send_message = Mock()
         button = SimpleNamespace(
             _command_template='{"MSC":"1","CMD":"0","COMMAND":"1"}',
             _attr_name="REFRESH_DATA",
             _rorg=pv.PUREVENT_RORG, _rorg_func=1, _rorg_type=0,
             _send_message=send_message,
-            hass=SimpleNamespace(async_add_executor_job=AsyncMock()),
+            hass=SimpleNamespace(data={"enocean": {}}, async_add_executor_job=AsyncMock()),
         )
+        with self.assertRaisesRegex(RuntimeError, "indisponible"):
+            await press(button)
+
+        button.hass.data["enocean"]["dongle"] = SimpleNamespace(base_id=[1, 2, 3, 4])
         await press(button)
         button.hass.async_add_executor_job.assert_awaited_once_with(
             send_message, '{"MSC":"1","CMD":"0","COMMAND":"1"}', None, pv.PUREVENT_RORG, 1, 0,
@@ -1251,6 +1259,184 @@ class AuditRegressionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(field.device_class)
         self.assertEqual(field.unit, "%")
         self.assertEqual(field.state_class, "measurement")
+
+
+class V030Tests(unittest.IsolatedAsyncioTestCase):
+    def test_mapping_removes_cvtim_keeps_cvitm_and_sets_rcbeau_and_cerr(self):
+        mapping = yaml.safe_load((COMPONENT / "eep_platform_mapping.yaml").read_text())
+        entities = {e["name"]: e for e in mapping[pv.PUREVENT_RORG][1][0]["entities"]}
+        self.assertNotIn("CVTIM", entities)
+        self.assertIn("CVITM", entities)
+        self.assertEqual(entities["RCBEAU"]["config"]["state_class"], "measurement")
+        # IEFIL is a time-based estimate, not a physical sensor: no long-term state_class.
+        self.assertNotIn("state_class", entities["IEFIL"]["config"])
+        for err_field in ("CERR1", "CERR2"):
+            self.assertEqual(entities[err_field]["config"]["entity_category"], "diagnostic")
+            self.assertEqual(entities[err_field]["config"]["suggested_display_precision"], 0)
+
+    def test_purevent_derived_filter_and_error_helpers(self):
+        self.assertEqual(pv.filter_remaining_percent({"IEFIL": {"value": 93.0}}), 7)
+        self.assertEqual(pv.filter_remaining_percent({"IEFIL": {"value": 0}}), 100)
+        self.assertIsNone(pv.filter_remaining_percent({"IEFIL": {"value": 105, "out_of_range": True}}))
+        self.assertIsNone(pv.filter_remaining_percent({}))
+
+        self.assertEqual(pv.filter_autonomy_days({"NBSDMAINT": {"value": 48.0}}, 365), 26)
+        self.assertEqual(pv.filter_autonomy_days({"NBSDMAINT": {"value": 60}}, 365), 0)
+        self.assertEqual(pv.filter_autonomy_days({"NBSDMAINT": {"value": 10}}, 540), 467)
+        self.assertIsNone(pv.filter_autonomy_days({"NBSDMAINT": {"value": 256}}, 365))
+
+        self.assertIsNone(pv.caisson_error_status({"TEMPEXT": {"value": 12}}))
+        self.assertEqual(pv.caisson_error_status({"CERR1": {"value": 255.0}, "CERR2": {"value": 255.0}}), (False, []))
+        self.assertEqual(pv.caisson_error_status({"CERR1": {"value": 12.0}, "CERR2": {"value": 255.0}}), (True, [12]))
+        self.assertEqual(pv.caisson_error_status({"CERR1": {"value": 4}, "CERR2": {"value": 9}}), (True, [4, 9]))
+
+    def test_derived_filter_and_error_entities_and_last_data_debounce(self):
+        rem_update = load_handler("sensor.py", "value_changed", "PureventFilterRemainingSensor")
+        rem_sensor = SimpleNamespace(_attr_native_value=None, schedule_update_ha_state=Mock())
+        rem_update(rem_sensor, SimpleNamespace(data=b"", parsed={"TEMPEXT": {"value": 12}}))
+        self.assertIsNone(rem_sensor._attr_native_value)
+        rem_sensor.schedule_update_ha_state.assert_not_called()
+
+        rem_update(rem_sensor, SimpleNamespace(data=b"", parsed={"IEFIL": {"value": 28.0}}))
+        self.assertEqual(rem_sensor._attr_native_value, 72)
+        rem_sensor.schedule_update_ha_state.assert_called_once()
+
+        days_update = load_handler("sensor.py", "value_changed", "PureventFilterDaysSensor")
+        days_opts = load_handler("sensor.py", "_options_updated", "PureventFilterDaysSensor")
+        days_rep = load_handler("sensor.py", "_replacement_days", "PureventFilterDaysSensor")
+        entry = SimpleNamespace(entry_id="e1", options={pv.FILTER_REPLACEMENT_DAYS: 365})
+        days_sensor = SimpleNamespace(
+            _config_entry=entry, _last_weeks=None, _attr_native_value=None,
+            _attr_extra_state_attributes={}, schedule_update_ha_state=Mock(),
+        )
+        days_sensor._replacement_days = MethodType(days_rep, days_sensor)
+        days_update(days_sensor, SimpleNamespace(parsed={"NBSDMAINT": {"raw_value": 48, "value": 48.0}}))
+        self.assertEqual(days_sensor._attr_native_value, 26)
+        self.assertEqual(days_sensor._attr_extra_state_attributes["cycle_renouvellement_jours"], 365)
+
+        entry.options[pv.FILTER_REPLACEMENT_DAYS] = 540
+        days_opts(days_sensor, "e1")
+        self.assertEqual(days_sensor._attr_native_value, 201)
+        self.assertEqual(days_sensor._attr_extra_state_attributes["cycle_renouvellement_jours"], 540)
+
+        err_update = load_handler("binary_sensor.py", "value_changed", "PureventErrorBinarySensor")
+        err_sensor = SimpleNamespace(
+            _attr_is_on=None, _attr_extra_state_attributes={}, schedule_update_ha_state=Mock(),
+        )
+        err_update(err_sensor, SimpleNamespace(parsed={"CERR1": {"value": 255}, "CERR2": {"value": 255}}))
+        self.assertFalse(err_sensor._attr_is_on)
+        self.assertEqual(err_sensor._attr_extra_state_attributes, {"codes_erreur": []})
+        err_update(err_sensor, SimpleNamespace(parsed={"TEMPEXT": {"value": 15}}))
+        self.assertEqual(err_sensor.schedule_update_ha_state.call_count, 1)
+        err_update(err_sensor, SimpleNamespace(parsed={"CERR1": {"value": 7}, "CERR2": {"value": 255}}))
+        self.assertTrue(err_sensor._attr_is_on)
+        self.assertEqual(err_sensor._attr_extra_state_attributes, {"codes_erreur": [7]})
+
+        now = [100.0]
+        last_update = load_handler(
+            "sensor.py", "value_changed", "LastDataReceivedSensor",
+            monotonic=lambda: now[0], LAST_DATA_DEBOUNCE_SECONDS=5.0,
+            datetime=SimpleNamespace(now=lambda tz: f"t={now[0]}"), UTC="UTC",
+        )
+        last_sensor = SimpleNamespace(
+            _last_written=None, _attr_native_value=None, schedule_update_ha_state=Mock(),
+        )
+        last_update(last_sensor, object())
+        now[0] = 102.0
+        last_update(last_sensor, object())
+        now[0] = 104.9
+        last_update(last_sensor, object())
+        self.assertEqual(last_sensor.schedule_update_ha_state.call_count, 1)
+        now[0] = 105.0
+        last_update(last_sensor, object())
+        self.assertEqual(last_sensor.schedule_update_ha_state.call_count, 2)
+
+    def test_dongle_skips_duplicate_profile_save_and_handles_missing_base_id(self):
+        register = load_handler(
+            "dongle.py", "register_device_profile", "EnOceanDongle",
+            RORG=SimpleNamespace(UNDEFINED=0), _LOGGER=Mock(),
+            format_device_id_hex=lambda d: ":".join(f"{b:02x}" for b in d),
+        )
+        loop = SimpleNamespace(call_soon_threadsafe=Mock())
+        dongle = SimpleNamespace(
+            _device_profiles={}, config_entry=object(),
+            hass=SimpleNamespace(loop=loop), _async_save_device_profiles=object(),
+        )
+        register(dongle, [4, 35, 28, 220], pv.PUREVENT_RORG, 1, 0)
+        register(dongle, [4, 35, 28, 220], pv.PUREVENT_RORG, 1, 0)
+        self.assertEqual(loop.call_soon_threadsafe.call_count, 1)
+
+        parse_by_profile = load_handler(
+            "dongle.py", "_parse_packet_by_profile", "EnOceanDongle",
+            _LOGGER=Mock(), format_device_id_hex=lambda d: ":".join(f"{b:02x}" for b in d),
+        )
+        dongle_no_base = SimpleNamespace(
+            base_id=None,
+            _device_profiles={(4, 35, 28, 220): {"rorg": pv.PUREVENT_RORG, "func": 1, "type": 0}},
+        )
+        pkt = SimpleNamespace(sender=[4, 35, 28, 220], destination=[4, 40, 40, 238], parse_eep=Mock())
+        parse_by_profile(dongle_no_base, pkt)
+        pkt.parse_eep.assert_not_called()
+
+    async def test_learning_stop_resets_automatic_answer(self):
+        stop = load_handler(
+            "dongle.py", "async_stop_learning", "EnOceanDongle",
+            _LOGGER=Mock(), async_dispatcher_send=Mock(), SIGNAL_LEARNING_MODE_CHANGED="learn",
+        )
+        comm = SimpleNamespace(teach_in=True, automatic_answer=True)
+        dongle = SimpleNamespace(_learning_task=None, _communicator=comm, hass=object())
+        await stop(dongle)
+        self.assertFalse(comm.teach_in)
+        self.assertFalse(comm.automatic_answer)
+
+    def test_dashboard_entretien_includes_conditional_error_alert(self):
+        build_dashboard = load_function(
+            "dashboard.py", "build_dashboard",
+            BOOST_PRESETS=pv.BOOST_PRESETS,
+            VENTILATION_MODES=pv.VENTILATION_MODES,
+            DASHBOARD_TITLE="VMI Purevent",
+        )
+        built = build_dashboard(
+            {
+                "etats": "sensor.vmi_etats",
+                "iefil": "sensor.vmi_iefil",
+                "nbsdmaint": "sensor.vmi_semaines",
+                "caisson_error": "binary_sensor.vmi_defaut_caisson",
+            },
+            {},
+            experimental=False,
+            french=True,
+        )
+        entretien = [v for v in built["views"] if v["path"] == "entretien"][0]
+        cards = entretien["sections"][0]["cards"]
+        alerts = [c for c in cards if c.get("type") == "markdown"]
+        self.assertEqual(len(alerts), 1)
+        self.assertEqual(
+            alerts[0]["visibility"],
+            [{"condition": "state", "entity": "binary_sensor.vmi_defaut_caisson", "state": "on"}],
+        )
+
+    async def test_reconfigure_flow_preserves_device_profiles(self):
+        reconfigure = load_handler(
+            "config_flow.py", "async_step_reconfigure", "EnOceanFlowHandler",
+            CONF_DEVICE="device", ERROR_INVALID_DONGLE_PATH="invalid_dongle_path",
+            dongle=SimpleNamespace(detect=lambda: ["/dev/serial/by-id/new-usb"]),
+        )
+        entry = SimpleNamespace(
+            data={"device": "/dev/ttyUSB0", "device_profiles": {"4,35,28,220": {"rorg": pv.PUREVENT_RORG}}},
+        )
+        flow = SimpleNamespace(
+            MANUAL_PATH_VALUE="manual",
+            _get_reconfigure_entry=lambda: entry,
+            validate_enocean_conf=AsyncMock(return_value=True),
+            async_update_reload_and_abort=Mock(return_value={"type": "abort", "reason": "reconfigure_successful"}),
+            hass=SimpleNamespace(async_add_executor_job=AsyncMock(return_value=["/dev/serial/by-id/new-usb"])),
+        )
+        res = await reconfigure(flow, {"device": "/dev/serial/by-id/new-usb"})
+        self.assertEqual(res["reason"], "reconfigure_successful")
+        saved_data = flow.async_update_reload_and_abort.call_args.kwargs["data"]
+        self.assertEqual(saved_data["device"], "/dev/serial/by-id/new-usb")
+        self.assertEqual(saved_data["device_profiles"], entry.data["device_profiles"])
 
 
 class DashboardTests(unittest.TestCase):

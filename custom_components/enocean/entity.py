@@ -613,7 +613,7 @@ async def async_create_entities_from_eep(
             positional_args: list[int | str | EEPEntityDef | Any] = []
             # If the constructor expects a first parameter like 'dev_id',
             # pass the device_id positionally
-            if param_names and param_names[0] in ("dev_id"):
+            if param_names and param_names[0] == "dev_id":
                 positional_args.append(device_id)
 
             # For required positional parameters after the first, consume

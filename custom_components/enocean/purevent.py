@@ -11,6 +11,13 @@ from time import monotonic
 
 PUREVENT_RORG = 0xD1079
 EXPERIMENTAL_COMMANDS = "purevent_experimental_commands"
+FILTER_REPLACEMENT_DAYS = "purevent_filter_replacement_days"
+DEFAULT_FILTER_REPLACEMENT_DAYS = 365
+FILTER_REMAINING_FIELD = "FILTER_REMAINING"
+FILTER_AUTONOMY_DAYS_FIELD = "FILTER_AUTONOMY_DAYS"
+CAISSON_ERROR_FIELD = "CAISSON_ERROR"
+ERROR_CODE_FIELDS = ("CERR1", "CERR2")
+ERROR_CODE_NONE = 255
 FUNCTION_BITS = {"SURV": 0x02, "DEBF": 0x08, "PLH": 0x10, "BYP": 0x20}
 FUNCTION_SWITCHES = frozenset({"SURV", "DEBF"})
 PROBE_POSITIONS = {
@@ -145,6 +152,67 @@ def radio_diagnostic(parsed: Mapping, field: str) -> tuple[str | None, int | Non
     if field == "VLOG" and value != 255:
         return f"{value >> 4}.{value & 0x0F}", value
     return f"0x{value:02X}", value
+
+
+def _numeric_field(parsed: Mapping, field: str) -> int | float | None:
+    """Return a validated numeric field value without confusing bools for ints."""
+    entry = parsed.get(field)
+    if isinstance(entry, Mapping):
+        if entry.get("out_of_range") or entry.get("invalid_enum"):
+            return None
+        value = entry.get("value", entry.get("raw_value"))
+    else:
+        value = entry
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return value
+
+
+def filter_remaining_percent(parsed: Mapping) -> int | None:
+    """Return remaining filter life in percent from IEFIL (0..100), or None."""
+    dirt = _numeric_field(parsed, "IEFIL")
+    if dirt is None or not 0 <= dirt <= 100:
+        return None
+    return 100 - round(dirt)
+
+
+def filter_autonomy_days(
+    parsed: Mapping, replacement_days: int = DEFAULT_FILTER_REPLACEMENT_DAYS
+) -> int | None:
+    """Return estimated filter autonomy in days from NBSDMAINT (0..255 weeks)."""
+    weeks = _numeric_field(parsed, "NBSDMAINT")
+    if weeks is None or weeks != int(weeks):
+        return None
+    weeks_int = int(weeks)
+    if not 0 <= weeks_int <= 255 or replacement_days < 1:
+        return None
+    return max(0, replacement_days - 7 * weeks_int - 3)
+
+
+def caisson_error_status(parsed: Mapping) -> tuple[bool, list[int]] | None:
+    """Return (has_error, active_codes) when CERR1/CERR2 are present in a frame.
+
+    On Ventilairsec Purevent, 255 means no active error. Returns None when the
+    telegram does not carry error fields so partial frames preserve state.
+    """
+    present = [field for field in ERROR_CODE_FIELDS if field in parsed]
+    if not present:
+        return None
+    active_codes: list[int] = []
+    valid_seen = False
+    for field in present:
+        code = _numeric_field(parsed, field)
+        if code is None or code != int(code):
+            continue
+        code_int = int(code)
+        if not 0 <= code_int <= 255:
+            continue
+        valid_seen = True
+        if code_int != ERROR_CODE_NONE:
+            active_codes.append(code_int)
+    if not valid_seen:
+        return None
+    return bool(active_codes), active_codes
 
 
 class PureventReadTimeout(ValueError):

@@ -22,7 +22,7 @@ def main():
     failures = []
     count = 0
     for path in ROOT.rglob("*"):
-        if not path.is_file() or any(p in path.relative_to(ROOT).parts for p in (".git", ".venv", "__pycache__", "dist")):
+        if not path.is_file() or any(p in path.relative_to(ROOT).parts for p in (".git", ".venv", "__pycache__", "dist", ".ruff_cache")):
             continue
         if path.name.endswith((".local.json", ".local.yaml", ".local.yml")):
             continue

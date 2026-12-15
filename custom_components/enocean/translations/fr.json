@@ -1,7 +1,8 @@
 {
   "config": {
     "abort": {
-      "invalid_dongle_path": "Chemin de clé invalide"
+      "invalid_dongle_path": "Chemin de clé invalide",
+      "reconfigure_successful": "Port de la clé USB EnOcean mis à jour."
     },
     "error": {
       "invalid_dongle_path": "Aucune clé EnOcean valide trouvée à ce chemin"
@@ -25,6 +26,24 @@
           "device": "Chemin vers votre clé USB EnOcean."
         },
         "description": "Choisissez le port stable de votre clé TCM310. Une seule intégration doit ouvrir ce port. Activez ensuite le mode apprentissage pour associer le caisson."
+      },
+      "reconfigure": {
+        "data": {
+          "device": "Port de la clé EnOcean"
+        },
+        "data_description": {
+          "device": "Nouveau chemin vers votre clé USB EnOcean."
+        },
+        "description": "Choisissez le nouveau port USB de votre clé TCM310. Les appareils Purevent déjà appairés sont conservés."
+      },
+      "reconfigure_manual": {
+        "data": {
+          "device": "Port de la clé EnOcean"
+        },
+        "data_description": {
+          "device": "Nouveau chemin vers votre clé USB EnOcean."
+        },
+        "description": "Saisissez le nouveau chemin vers votre clé USB EnOcean. Les appareils Purevent déjà appairés sont conservés."
       }
     }
   },
@@ -45,12 +64,22 @@
         "title": "Options Purevent",
         "menu_options": {
           "dashboard": "Créer ou mettre à jour le tableau de bord Purevent",
+          "filter": "Cycle de renouvellement du filtre",
           "radio": "Commandes radio expérimentales"
         }
       },
       "dashboard": {
         "title": "Tableau de bord Purevent",
         "description": "[Ouvrir l’assistant de tableau de bord]({dashboard_url}) et choisir votre caisson."
+      },
+      "filter": {
+        "title": "Cycle de renouvellement du filtre",
+        "data": {
+          "purevent_filter_replacement_days": "Durée de renouvellement (jours)"
+        },
+        "data_description": {
+          "purevent_filter_replacement_days": "Durée configurée sur la VMI (365 jours pour 12 mois), utilisée par le capteur natif d’autonomie du filtre et préremplie dans l’assistant de tableau de bord."
+        }
       },
       "radio": {
         "title": "Commandes radio expérimentales",

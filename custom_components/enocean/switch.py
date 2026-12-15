@@ -11,12 +11,14 @@ from enocean.protocol.constants import RORG
 from enocean.protocol.packet import RadioPacket
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_ID, CONF_NAME
+from homeassistant.const import CONF_ID, CONF_NAME, STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.entity import EntityCategory  # type: ignore[attr-defined]
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
 from .const import DATA_ENOCEAN, DOMAIN, ENOCEAN_DONGLE, LOGGER
@@ -236,7 +238,7 @@ class EnOceanSwitch(EnOceanEntity, SwitchEntity):
                     self.schedule_update_ha_state()
 
 
-class DynamicEnOceanSwitch(DynamicEnoceanEntity, EnOceanSwitch):
+class DynamicEnOceanSwitch(DynamicEnoceanEntity, EnOceanSwitch, RestoreEntity):
     """Dynamic switch that uses EEP parser/fields when available."""
 
     def __init__(
@@ -292,6 +294,18 @@ class DynamicEnOceanSwitch(DynamicEnoceanEntity, EnOceanSwitch):
             if fields.command_template is not None:
                 self._command_template = fields.command_template
 
+    async def async_added_to_hass(self) -> None:
+        """Restore the last known switch state on startup."""
+        await super().async_added_to_hass()
+        if (
+            self._attr_is_on is None
+            and (last_state := await self.async_get_last_state()) is not None
+        ):
+            if last_state.state == STATE_ON:
+                self._attr_is_on = True
+            elif last_state.state == STATE_OFF:
+                self._attr_is_on = False
+
     def turn_on(self, **kwargs: Any) -> None:
         """Turn on the switch."""
         if self._rorg == PUREVENT_RORG:
@@ -311,7 +325,7 @@ class DynamicEnOceanSwitch(DynamicEnoceanEntity, EnOceanSwitch):
                 self._rorg_type,
             )
             self._attr_is_on = True
-            self.async_write_ha_state()
+            self.schedule_update_ha_state()
         else:
             # Fallback to base implementation
             super().turn_on(**kwargs)
@@ -335,7 +349,7 @@ class DynamicEnOceanSwitch(DynamicEnoceanEntity, EnOceanSwitch):
                 self._rorg_type,
             )
             self._attr_is_on = False
-            self.async_write_ha_state()
+            self.schedule_update_ha_state()
         else:
             # Fallback to base implementation
             super().turn_off(**kwargs)
@@ -423,6 +437,7 @@ class EnOceanLearnSwitch(SwitchEntity):
     """Representation of an EnOcean learn mode switch."""
 
     _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.CONFIG
     _attr_is_on = False
 
     def __init__(self, dongle) -> None:

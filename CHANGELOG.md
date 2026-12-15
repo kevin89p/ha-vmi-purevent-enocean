@@ -1,5 +1,17 @@
 # Historique
 
+## 0.3.0 — 2026-12-15
+
+- **Capteurs natifs filtre & défaut caisson** : ajout automatique sur le caisson Purevent de **Filtre restant (%)** (`100 - IEFIL`), **Autonomie filtre (j)** (recalculé à chaud selon le cycle configuré dans **Options → Cycle de renouvellement du filtre**, sans `state_class` long terme car calculé sur le temps) et du capteur binaire diagnostic **Défaut caisson** (`CERR1` / `CERR2 != 255`, attribut `codes_erreur`).
+- **Alerte défaut & mise à jour de tableau de bord respectueuse** : ajout d’une carte d’alerte conditionnelle dans la vue **Entretien** en cas de défaut caisson, préservation automatique du `theme` et du `background` (tableau et vues) lors de la mise à jour d’un tableau de bord existant, préremplissage du cycle filtre et tri intelligent des capteurs en watts (`W`).
+- **Reconfiguration USB (`ReconfigureFlow`)** : changement du port de la clé EnOcean directement depuis **Paramètres → Appareils et services → VMI Purevent EnOcean → Reconfigurer** sans perdre les appareils appairés.
+- **Correctifs d’audit & hygiène HA** :
+  - Suppression de l’entité fantôme `CVTIM` (coquille pour `CVITM`), classement `diagnostic` sur `CERR1`/`CERR2`, `state_class: measurement` sur `RCBEAU` (boucle d’eau).
+  - Restauration d’état au redémarrage sur `DynamicEnOceanSwitch` (`SURV`/`DEBF`), correction `schedule_update_ha_state` en mode sync, catégories `config` sur `Learning mode` et `Learning duration`, vérification de disponibilité dongle sur `REFRESH_DATA`.
+  - Protection contre `base_id = None` dans `_parse_packet_by_profile`, réinitialisation de `automatic_answer` à l’arrêt de l’apprentissage, suppression des écritures disque redondantes sur `device_profiles` au redémarrage, remplacement des `dispatcher_send` sync par `async_dispatcher_send` sur la boucle asyncio, lissage 5 s sur `LAST_DATA_RECEIVED`.
+  - Suppression du code mort hérité (`light.py`, `event.py`, anciennes classes YAML dans `sensor.py`, symboles inutilisés dans `__init__.py`), correction de l’import `ConfigEntry` dans `sensor.py` et du tuple `("dev_id",)` dans `entity.py`.
+- **Qualité & CI** : ajout de `ruff check` (`pyproject.toml`, `requirements-dev.txt`, GitHub Actions) et nouveaux tests de régression Python + JavaScript.
+
 ## 0.2.1 — 2026-12-15
 
 - **Correction `binary_sensor` Purevent** : correction de l’indentation de `schedule_update_ha_state()` et suppression de la remise à `False` sur les trames partielles ne contenant pas le champ (les capteurs binaires comme `HydroR` ne sont plus écrasés à `off` par les autres commandes MSC) + restauration d’état au redémarrage.

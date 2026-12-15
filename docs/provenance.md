@@ -9,7 +9,7 @@
 
 Les tests de trames utilisent [l’encodeur MSC de la bibliothèque à cette version](https://github.com/pledou/enocean/blob/v1.1.1/enocean/protocol/packet.py) et son profil de réception EEP. La commande de surventilation est également décrite dans [le projet de Tux61](https://github.com/Tux61/ha-ventilairsec-enocean). Ces références ne remplacent pas un essai du caisson avec la bêta.
 
-Le domaine `enocean`, les formats d’identifiants et le transport historique sont conservés. Les plateformes génériques restent présentes pour limiter les changements du socle ; le mapping fourni et le périmètre de qualification de ce dépôt sont centrés sur Purevent et l’Assistant.
+Le domaine `enocean`, les formats d’identifiants et le transport historique sont conservés. Les plateformes inutilisées par Purevent (`light`, `event`) ont été retirées en `0.3.0` ; le mapping fourni et le périmètre de qualification de ce dépôt sont centrés sur Purevent et l’Assistant.
 
 ## Fichiers modifiés
 

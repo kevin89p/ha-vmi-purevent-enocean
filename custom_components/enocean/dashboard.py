@@ -208,8 +208,51 @@ def build_dashboard(
         label("Sondes du caisson", "Unit probes"), "mdi:thermometer-lines", "#dc944e",
         *probe_cards,
     )
+    caisson_error = caisson.get("caisson_error")
+    error_sensors = [caisson[key] for key in ("cerr1", "cerr2") if key in caisson]
+    error_alert = None
+    if caisson_error:
+        error_alert = {
+            "type": "markdown",
+            "content": label(
+                f"**Défaut signalé par le caisson.** Codes actifs : {{{{ (state_attr('{caisson_error}', 'codes_erreur') or []) | join(', ') }}}}.",
+                f"**Unit fault reported.** Active codes: {{{{ (state_attr('{caisson_error}', 'codes_erreur') or []) | join(', ') }}}}.",
+            ),
+            "visibility": [
+                {"condition": "state", "entity": caisson_error, "state": "on"},
+            ],
+            "grid_options": {"columns": "full", "rows": "auto"},
+        }
+    elif error_sensors:
+        codes_expr = " + ".join(
+            f"([states('{entity}')] if states('{entity}') not in ('255', '255.0', 'unknown', 'unavailable') else [])"
+            for entity in error_sensors
+        )
+        error_alert = {
+            "type": "markdown",
+            "content": label(
+                f"**Défaut signalé par le caisson.** Codes actifs : {{{{ ({codes_expr}) | join(', ') }}}}.",
+                f"**Unit fault reported.** Active codes: {{{{ ({codes_expr}) | join(', ') }}}}.",
+            ),
+            "visibility": [
+                {
+                    "condition": "or",
+                    "conditions": [
+                        {
+                            "condition": "state",
+                            "entity": entity,
+                            "state_not": ["255", "255.0", "unknown", "unavailable"],
+                        }
+                        for entity in error_sensors
+                    ],
+                }
+            ],
+            "grid_options": {"columns": "full", "rows": "auto"},
+        }
+
     filter_section = section(
         label("Filtre et entretien", "Filter and maintenance"), "mdi:air-filter", "#39ae94",
+        error_alert,
         filter_card(compact=False),
         {
             "type": "custom:purevent-service-age",

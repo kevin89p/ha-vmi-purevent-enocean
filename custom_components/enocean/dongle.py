@@ -23,7 +23,6 @@ from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers.dispatcher import (
     async_dispatcher_connect,
     async_dispatcher_send,
-    dispatcher_send,
 )
 from homeassistant.helpers.event import async_track_time_interval
 
@@ -230,6 +229,7 @@ class EnOceanDongle:
                 self._learning_task.cancel()
                 self._learning_task = None
             self._communicator.teach_in = False
+            self._communicator.automatic_answer = False
             self._communicator.stop()
             if self._communicator.ident is None:
                 # The dependency closes the opened port at the end of run().
@@ -269,7 +269,7 @@ class EnOceanDongle:
         self._communicator.automatic_answer = True
 
         # Send dispatcher signal that learning mode started
-        dispatcher_send(
+        async_dispatcher_send(
             self.hass,
             SIGNAL_LEARNING_MODE_CHANGED,
             {"enabled": True, "duration": duration * 60},  # duration in seconds
@@ -289,11 +289,12 @@ class EnOceanDongle:
         if self._learning_task:
             self._learning_task.cancel()
         self._communicator.teach_in = False
+        self._communicator.automatic_answer = False
 
         _LOGGER.info("EnOcean learning mode disabled (user stop)")
 
         # Send dispatcher signal that learning mode stopped
-        dispatcher_send(
+        async_dispatcher_send(
             self.hass,
             SIGNAL_LEARNING_MODE_CHANGED,
             {"enabled": False},
@@ -306,10 +307,11 @@ class EnOceanDongle:
         except asyncio.CancelledError:
             return
         self._communicator.teach_in = False
+        self._communicator.automatic_answer = False
         _LOGGER.info("EnOcean learning mode disabled (timeout)")
 
         # Send dispatcher signal that learning mode stopped
-        dispatcher_send(
+        async_dispatcher_send(
             self.hass,
             SIGNAL_LEARNING_MODE_CHANGED,
             {"enabled": False},
@@ -560,7 +562,7 @@ class EnOceanDongle:
 
             # Use call_soon_threadsafe since we're in the communicator thread
             self.hass.loop.call_soon_threadsafe(
-                dispatcher_send, self.hass, SIGNAL_SEND_MESSAGE, reset_packet
+                async_dispatcher_send, self.hass, SIGNAL_SEND_MESSAGE, reset_packet
             )
 
             # Clear all device counters and warnings after reset
@@ -604,7 +606,7 @@ class EnOceanDongle:
             if command in (0, 4):
                 state = self._purevent_controls.setdefault(tuple(packet.sender), PureventControls())
                 state.observe(packet.data, packet.parsed or {}, received_at)
-        dispatcher_send(self.hass, SIGNAL_RECEIVE_MESSAGE, packet)
+        async_dispatcher_send(self.hass, SIGNAL_RECEIVE_MESSAGE, packet)
 
     def _require_purevent_controls(self, device_id: list[int]) -> PureventControls:
         """Check that this dongle and caisson can accept writes."""
@@ -840,9 +842,10 @@ class EnOceanDongle:
                             )
 
                             self.hass.loop.call_soon_threadsafe(
-                                lambda: dispatcher_send(
-                                    self.hass, SIGNAL_DISCOVER_DEVICE, discovery_info
-                                )
+                                async_dispatcher_send,
+                                self.hass,
+                                SIGNAL_DISCOVER_DEVICE,
+                                discovery_info,
                             )
                             # New device discovered - return to avoid processing before entities exist
                             return
@@ -929,9 +932,10 @@ class EnOceanDongle:
 
                     # Schedule discovery signal in event loop thread-safely
                     self.hass.loop.call_soon_threadsafe(
-                        lambda: dispatcher_send(
-                            self.hass, SIGNAL_DISCOVER_DEVICE, discovery_info
-                        )
+                        async_dispatcher_send,
+                        self.hass,
+                        SIGNAL_DISCOVER_DEVICE,
+                        discovery_info,
                     )
 
                     # Do not dispatch the generic receive signal for teach-in packets
@@ -947,11 +951,10 @@ class EnOceanDongle:
                 device_id = packet.sender
                 # Dispatch RSSI update to registered RSSI sensor entities
                 self.hass.loop.call_soon_threadsafe(
-                    lambda: dispatcher_send(
-                        self.hass,
-                        f"{SIGNAL_RECEIVE_MESSAGE}_rssi_{format_device_id_hex(device_id)}",
-                        packet.dBm,
-                    )
+                    async_dispatcher_send,
+                    self.hass,
+                    f"{SIGNAL_RECEIVE_MESSAGE}_rssi_{format_device_id_hex(device_id)}",
+                    packet.dBm,
                 )
 
             # Schedule message dispatch in event loop thread-safely
@@ -984,11 +987,14 @@ class EnOceanDongle:
             return
         
         device_key = tuple(device_id) if isinstance(device_id, list) else (device_id,)
-        self._device_profiles[device_key] = {
+        new_profile = {
             "rorg": rorg,
             "func": func,
             "type": type_,
         }
+        if self._device_profiles.get(device_key) == new_profile:
+            return
+        self._device_profiles[device_key] = new_profile
         # Persist the profile to config entry storage (thread-safe)
         if self.config_entry:
             self.hass.loop.call_soon_threadsafe(self._async_save_device_profiles)
@@ -1164,7 +1170,9 @@ class EnOceanDongle:
                     if hasattr(packet, "sender")
                     else "unknown",
                     format_device_id_hex(dest),
-                    format_device_id_hex(list(self.base_id)),
+                    format_device_id_hex(list(self.base_id))
+                    if self.base_id
+                    else "unknown",
                 )
                 return
 
@@ -1216,9 +1224,10 @@ class EnOceanDongle:
                     }
                     # Schedule discovery signal in event loop thread-safely
                     self.hass.loop.call_soon_threadsafe(
-                        lambda: async_dispatcher_send(
-                            self.hass, SIGNAL_DISCOVER_DEVICE, discovery_info
-                        )
+                        async_dispatcher_send,
+                        self.hass,
+                        SIGNAL_DISCOVER_DEVICE,
+                        discovery_info,
                     )
         except (ValueError, TypeError, OSError) as err:
             _LOGGER.debug(
@@ -1386,9 +1395,10 @@ class EnOceanDongle:
             }
             # Schedule discovery signal in event loop thread-safely
             self.hass.loop.call_soon_threadsafe(
-                lambda: dispatcher_send(
-                    self.hass, SIGNAL_DISCOVER_DEVICE, discovery_info
-                )
+                async_dispatcher_send,
+                self.hass,
+                SIGNAL_DISCOVER_DEVICE,
+                discovery_info,
             )
 
         except (KeyError, AttributeError, TypeError):

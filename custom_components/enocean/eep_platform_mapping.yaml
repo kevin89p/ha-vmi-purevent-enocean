@@ -44,10 +44,6 @@
         name: LOC
       - component: sensor
         name: PROFAPP
-      - component: sensor
-        name: CVTIM
-        config:
-          entity_category: diagnostic
       - component: select
         name: POS0
         config:
@@ -131,6 +127,20 @@
         name: MF
       - component: sensor
         name: CVITM
+        config:
+          icon: mdi:speedometer
+      - component: sensor
+        name: CERR1
+        config:
+          entity_category: diagnostic
+          icon: mdi:alert-circle-outline
+          suggested_display_precision: 0
+      - component: sensor
+        name: CERR2
+        config:
+          entity_category: diagnostic
+          icon: mdi:alert-circle-outline
+          suggested_display_precision: 0
       - component: sensor
         name: PIECEAPP
       - component: sensor
@@ -170,6 +180,7 @@
         name: RCBEAU
         config:
           unit: '%'
+          state_class: measurement
           icon: mdi:water-percent
           suggested_display_precision: 0
       - component: sensor

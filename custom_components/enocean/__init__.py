@@ -1,7 +1,6 @@
 """Support for EnOcean devices."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
 from errno import ENODEV, ENOENT, ENXIO
 import logging
 from typing import cast
@@ -9,17 +8,25 @@ from typing import cast
 from enocean.protocol.eep import get_eep as _get_eep
 import voluptuous as vol
 
+from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.config_entries import SOURCE_IMPORT, ConfigEntry, ConfigEntryState
-from homeassistant.const import CONF_DEVICE, EVENT_HOMEASSISTANT_STOP
+from homeassistant.const import CONF_DEVICE, EVENT_HOMEASSISTANT_STOP, UnitOfTime
 from homeassistant.core import Event, HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv, device_registry as dr
-from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.entity import EntityCategory  # type: ignore[attr-defined]
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DATA_ENOCEAN, DATA_PUREVENT_DIAGNOSTICS, DOMAIN, ENOCEAN_DONGLE, PLATFORMS
+from .const import (
+    DATA_ENOCEAN,
+    DATA_PUREVENT_DIAGNOSTICS,
+    DOMAIN,
+    ENOCEAN_DONGLE,
+    PLATFORMS,
+    SIGNAL_OPTIONS_UPDATED,
+)
 from .diagnostic_state import DiagnosticState
 from .dongle import SIGNAL_DISCOVER_DEVICE, EnOceanDongle
 from .eep_devices import get_entities_for_device
@@ -29,12 +36,13 @@ from .entity import (
     format_device_id_hex_underscore,
     get_device_by_identifier,
 )
+from .purevent import (
+    CAISSON_ERROR_FIELD,
+    FILTER_AUTONOMY_DAYS_FIELD,
+    FILTER_REMAINING_FIELD,
+    PUREVENT_RORG,
+)
 from .types import DiscoveryInfo, EEPEntityDef, EepProfile, EntityType
-
-# Registry for platform entity add callbacks
-PLATFORM_ADD_ENTITIES_CALLBACKS: dict[
-    str, Callable[[list[int], list[EEPEntityDef], int, int, int], Awaitable[None]]
-] = {}
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -105,9 +113,13 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
     async def _stop_dongle(_event: Event) -> None:
         await usb_dongle.async_unload()
 
+    async def _options_updated(hass_ref: HomeAssistant, updated_entry: ConfigEntry) -> None:
+        async_dispatcher_send(hass_ref, SIGNAL_OPTIONS_UPDATED, updated_entry.entry_id)
+
     config_entry.async_on_unload(
         hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _stop_dongle)
     )
+    config_entry.async_on_unload(config_entry.add_update_listener(_options_updated))
     return True
 
 
@@ -310,6 +322,45 @@ async def _async_setup_platforms(
                 unit="dBm",
             )
         )
+        if (rorg, rorg_func, rorg_type) == (PUREVENT_RORG, 1, 0):
+            entities.extend(
+                (
+                    EEPEntityDef(
+                        description="Filtre restant",
+                        rorg=rorg,
+                        rorg_func=rorg_func,
+                        rorg_type=rorg_type,
+                        data_field=FILTER_REMAINING_FIELD,
+                        entity_type=EntityType.SENSOR,
+                        unit="%",
+                        icon="mdi:air-filter",
+                        suggested_display_precision=0,
+                    ),
+                    EEPEntityDef(
+                        description="Autonomie filtre",
+                        rorg=rorg,
+                        rorg_func=rorg_func,
+                        rorg_type=rorg_type,
+                        data_field=FILTER_AUTONOMY_DAYS_FIELD,
+                        entity_type=EntityType.SENSOR,
+                        device_class=SensorDeviceClass.DURATION,
+                        unit=UnitOfTime.DAYS,
+                        icon="mdi:calendar-clock",
+                        suggested_display_precision=0,
+                    ),
+                    EEPEntityDef(
+                        description="Défaut caisson",
+                        rorg=rorg,
+                        rorg_func=rorg_func,
+                        rorg_type=rorg_type,
+                        data_field=CAISSON_ERROR_FIELD,
+                        entity_type=EntityType.BINARY_SENSOR,
+                        device_class=BinarySensorDeviceClass.PROBLEM,
+                        entity_category=EntityCategory.DIAGNOSTIC,
+                        icon="mdi:alert-circle-outline",
+                    ),
+                )
+            )
         # Register device EEP profile with dongle for systematic packet parsing
         usb_dongle.register_device_profile(device_id, rorg, rorg_func, rorg_type)
 
@@ -322,11 +373,6 @@ async def _async_setup_platforms(
                 manufacturer="EnOcean",
                 model=f"0x{rorg:02x} (func=0x{(rorg_func or 0):02x}, type=0x{rorg_type:02x})",
             )
-
-        def _ent_val(ent, key):
-            if isinstance(ent, dict):
-                return ent.get(key)
-            return getattr(ent, key, None)
 
         # Call registered platform callbacks directly to add entities
         platform_callbacks = enocean_data.get("platform_callbacks", {})
@@ -382,10 +428,6 @@ async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> 
     enocean_dongle = enocean_data.get(ENOCEAN_DONGLE)
     if enocean_dongle:
         await enocean_dongle.async_unload()
-
-    sensor_manager = enocean_data.get("sensor_manager")
-    if sensor_manager:
-        await sensor_manager.async_unload()
 
     hass.data.pop(DATA_ENOCEAN, None)
 
