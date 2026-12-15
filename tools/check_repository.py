@@ -58,6 +58,12 @@ def main():
     version_match = re.search(r'^INTEGRATION_VERSION\s*=\s*"([^"]+)"', const_text, re.MULTILINE)
     if not version_match or version_match.group(1) != manifest["version"]:
         failures.append("INTEGRATION_VERSION dans const.py ne correspond pas à manifest.json.")
+    for tr_path in (ROOT / "custom_components/enocean").glob("**/strings.json"):
+        if "[%key:" in tr_path.read_text():
+            failures.append(f"{tr_path.relative_to(ROOT)}: macro [%key:...] non résolue dans une intégration custom.")
+    for tr_path in (ROOT / "custom_components/enocean/translations").glob("*.json"):
+        if "[%key:" in tr_path.read_text():
+            failures.append(f"{tr_path.relative_to(ROOT)}: macro [%key:...] non résolue dans une intégration custom.")
     if failures:
         print("\n".join(failures), file=sys.stderr)
         return 1

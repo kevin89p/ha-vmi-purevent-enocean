@@ -221,10 +221,12 @@ class CommandTemplateButton(DynamicEnoceanEntity, ButtonEntity):
             )
             return
 
-        # Send the command using _send_message which handles command_template
-        self._send_message(
-            command_template=self._command_template,
-            rorg=self.rorg if hasattr(self, "rorg") else None,
-            func=self.rorg_func if hasattr(self, "rorg_func") else None,
-            type_=self.rorg_type if hasattr(self, "rorg_type") else None,
+        # Send the command off the event loop using _send_message
+        await self.hass.async_add_executor_job(
+            self._send_message,
+            self._command_template,
+            None,
+            self._rorg,
+            self._rorg_func,
+            self._rorg_type,
         )

@@ -31,12 +31,14 @@ from .const import CONF_DEVICE_PROFILES, SIGNAL_RECEIVE_MESSAGE, SIGNAL_SEND_MES
 from .diagnostic_state import DiagnosticState
 from .purevent import (
     BOOST_MINUTES,
+    BYPASS_HYDROR_FIELDS,
     EXPERIMENTAL_COMMANDS,
     PROBE_FIELDS,
     PUREVENT_RORG,
     TELEMETRY_FIELDS,
     PureventControls,
     PureventReadTimeout,
+    is_bypass_hydror_packet,
     is_telemetry_packet,
     msc_command,
 )
@@ -358,6 +360,13 @@ class EnOceanDongle:
                 and self._is_purevent_unit(packet.sender)
             ):
                 # The sensor clears this measurement. Other fields remain usable.
+                continue
+            if (
+                field in BYPASS_HYDROR_FIELDS
+                and is_bypass_hydror_packet(packet.data)
+                and self._is_purevent_unit(packet.sender)
+            ):
+                # The sensor clears OUVHYDR when out of range; bypass fields remain usable.
                 continue
             return True
         return False
@@ -1311,7 +1320,7 @@ class EnOceanDongle:
             device_type = prof_map.get(prof_app_value, f"unknown-{prof_app_value}")
 
             _LOGGER.info(
-                "Sensor detected from Ventilairsec %s: ID=%s, Profile=%s, Index=%d",
+                "Sensor detected from Ventilairsec %s: ID=%s, Profile=%s, Index=%s",
                 format_device_id_hex(parent_device_id)
                 if isinstance(parent_device_id, list)
                 else parent_device_id,
@@ -1387,26 +1396,27 @@ class EnOceanDongle:
 
 
 def detect():
-    """Return a list of candidate paths for USB EnOcean dongles.
-
-    This method is currently a bit simplistic, it may need to be
-    improved to support more configurations and OS.
-    """
-    globs_to_test = ["/dev/tty*FTOA2PV*", "/dev/serial/by-id/*EnOcean*"]
-    found_paths = []
+    """Return a list of candidate paths for USB EnOcean dongles."""
+    globs_to_test = [
+        "/dev/tty*FTOA2PV*",
+        "/dev/serial/by-id/*EnOcean*",
+        "/dev/serial/by-id/*FTDI*",
+        "/dev/serial/by-id/*",
+    ]
+    found_paths: list[str] = []
     for current_glob in globs_to_test:
-        found_paths.extend(glob.glob(current_glob))
+        for path in sorted(glob.glob(current_glob)):
+            if path not in found_paths:
+                found_paths.append(path)
 
     return found_paths
 
 
-def validate_path(path: str):
+def validate_path(path: str) -> bool:
     """Return True if the provided path points to a valid serial port, False otherwise."""
     try:
-        # Creating the serial communicator will raise an exception
-        # if it cannot connect
-        SerialCommunicator(port=path)
-    except serial.SerialException as exception:
+        with serial.Serial(path, 57600, timeout=0.1):
+            return True
+    except (serial.SerialException, OSError) as exception:
         _LOGGER.warning("Dongle path %s is invalid: %s", path, str(exception))
         return False
-    return True

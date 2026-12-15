@@ -19,7 +19,9 @@ PROBE_POSITIONS = {
     for field in ("TEMP", "HUM")
 }
 PROBE_FIELDS = frozenset(PROBE_POSITIONS) | frozenset(PROBE_POSITIONS.values())
+BYPASS_POSITIONS = frozenset({"POSBY1", "POSBY2", "POSBY3"})
 TELEMETRY_FIELDS = frozenset({"TEMPEXT", "CPDIFF", "IEFIL", "RCBEAU", "DFONC"})
+BYPASS_HYDROR_FIELDS = frozenset({"OUVHYDR"})
 RADIO_DIAGNOSTICS = frozenset({"TYPCAI", "VLOG", "VELEC"})
 FUNCTION_STATE_MAX_AGE = 30
 FUNCTION_REPLY_TIMEOUT = 5
@@ -112,6 +114,11 @@ def msc_command(data) -> int | None:
 def is_telemetry_packet(data) -> bool:
     """Recognize a complete Purevent CMD=2 frame, including sender and status."""
     return len(data) >= 15 and msc_command(data) == 2
+
+
+def is_bypass_hydror_packet(data) -> bool:
+    """Recognize a complete Purevent CMD=7 frame, including sender and status."""
+    return len(data) >= 15 and msc_command(data) == 7
 
 
 def probe_measurement(parsed: Mapping, field: str) -> int | float | None:

@@ -22,7 +22,7 @@
           "device": "Port de la clé EnOcean"
         },
         "data_description": {
-          "device": "[%key:component::enocean::config::step::detect::data_description::device%]"
+          "device": "Chemin vers votre clé USB EnOcean."
         },
         "description": "Choisissez le port stable de votre clé TCM310. Une seule intégration doit ouvrir ce port. Activez ensuite le mode apprentissage pour associer le caisson."
       }

@@ -13,15 +13,18 @@ Le dossier est `custom_components/enocean`, comme sur la version historique d’
 
 Une version récente d’EnOcean Extended peut utiliser `enocean_ext`. Ce dépôt ne fournit pas de migration automatique depuis ce domaine et ne doit pas être activé simultanément sur la même clé. Les changements de domaine ou de noms d’entités nécessitent une analyse des tableaux de bord et automatisations existants.
 
-## Remplacement depuis EnOcean Extended (HACS)
+## Remplacement depuis EnOcean Extended (HACS / Marketplace HA 2026.11+)
 
-Si `pledou/ha-enocean` (*EnOcean Extended*) est encore référencé dans HACS sur le domaine `enocean` :
+Si `pledou/ha-enocean` (*EnOcean Extended*) est encore référencé dans le Marketplace sur le domaine `enocean` :
 
-1. Créer une sauvegarde complète de Home Assistant avant toute modification.
-2. **Ne pas** supprimer l’entrée d’intégration EnOcean dans **Paramètres → Appareils et services** (cela conserve les appareils, les 80 entités, l’historique et les automatisations).
-3. Dans HACS / Marketplace, supprimer le dépôt `EnOcean Extended` (HACS retire alors `custom_components/enocean`).
-4. Ajouter `https://github.com/kevin89p/ha-vmi-purevent-enocean` comme dépôt personnalisé de type **Intégration**, puis installer **VMI Purevent EnOcean** (`v0.2.0` ou ultérieure) **avant** de redémarrer.
-5. Redémarrer Home Assistant et vérifier le chargement de l’intégration et la réception des mesures.
+> Le Marketplace de Home Assistant (`2026.11+`) refuse de désinstaller un dépôt tant qu’une entrée d’intégration de ce domaine existe (`repository_in_use`), et refuse d’installer un autre dépôt sur le même dossier (`integration_owned`).
+
+1. Créer une sauvegarde Home Assistant avant toute modification.
+2. Noter le chemin USB de la clé (`/dev/serial/by-id/...`) et l’option éventuelle *Commandes radio expérimentales*.
+3. Dans **Paramètres → Appareils et services**, supprimer l’entrée **EnOcean**.
+4. Dans **Paramètres → Marketplace**, désinstaller puis retirer `pledou/ha-enocean` (*EnOcean Extended*).
+5. Ajouter `https://github.com/kevin89p/ha-vmi-purevent-enocean` comme dépôt personnalisé de type **Intégration**, installer **VMI Purevent EnOcean** (`v0.2.1` ou ultérieure), puis **redémarrer Home Assistant**.
+6. Ajouter l’intégration **VMI Purevent EnOcean** sur votre clé USB, activer temporairement **Learning mode** et relancer l’appairage du caisson (voir le [guide d’association](pairing.md)) : les `entity_id`, noms d’appareils, pièces et entités désactivées sont retrouvés automatiquement grâce aux identifiants radio déterministes.
 
 ## Installation manuelle de la version de développement
 

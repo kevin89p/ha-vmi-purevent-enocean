@@ -183,14 +183,15 @@ def _extract_eep_fields(
 
                 scale_el = element.find("scale")
                 if scale_el:
-                    for bound_type, val_var in (
-                        ("min", "min_value"),
-                        ("max", "max_value"),
-                    ):
+                    for bound_type in ("min", "max"):
                         bound_el = scale_el.find(bound_type)
                         if bound_el and bound_el.text:
                             with contextlib.suppress(ValueError, TypeError):
-                                locals()[val_var] = float(bound_el.text.strip())
+                                bound_val = float(bound_el.text.strip())
+                                if bound_type == "min":
+                                    min_value = bound_val
+                                else:
+                                    max_value = bound_val
 
                 if min_value is None or max_value is None:
                     range_el = element.find("range")

@@ -87,6 +87,13 @@
       - component: sensor
         name: OUVBY3
       - component: sensor
+        name: OUVHYDR
+        config:
+          unit: '%'
+          state_class: measurement
+          icon: mdi:valve
+          suggested_display_precision: 0
+      - component: sensor
         name: TYPCAI
         config:
           entity_category: diagnostic

@@ -15,14 +15,16 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_DEVICE_CLASS, CONF_ID, CONF_NAME
+from homeassistant.const import CONF_DEVICE_CLASS, CONF_ID, CONF_NAME, STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import DATA_ENOCEAN, LOGGER
 from .eep_devices import EEPEntityDef
 from .entity import DynamicEnoceanEntity, EnOceanEntity, async_create_entities_from_eep
+from .purevent import PUREVENT_RORG, binary_state
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -166,7 +168,7 @@ class EnOceanBinarySensor(EnOceanEntity, BinarySensorEntity):
         )
 
 
-class DynamicEnOceanBinarySensor(DynamicEnoceanEntity, BinarySensorEntity):
+class DynamicEnOceanBinarySensor(DynamicEnoceanEntity, BinarySensorEntity, RestoreEntity):
     """Generic dynamic binary sensor that parses EEP profiles using Parser.
 
     This binary sensor can be configured per-instance with explicit EEP
@@ -218,6 +220,18 @@ class DynamicEnOceanBinarySensor(DynamicEnoceanEntity, BinarySensorEntity):
             with contextlib.suppress(ValueError):
                 self._attr_device_class = BinarySensorDeviceClass(fields.device_class)
 
+    async def async_added_to_hass(self) -> None:
+        """Restore the last known state on startup before the next radio report."""
+        await super().async_added_to_hass()
+        if (
+            self._attr_is_on is None
+            and (last_state := await self.async_get_last_state()) is not None
+        ):
+            if last_state.state == STATE_ON:
+                self._attr_is_on = True
+            elif last_state.state == STATE_OFF:
+                self._attr_is_on = False
+
     @callback
     def value_changed(self, packet) -> None:
         """Update the internal state when a packet arrives."""
@@ -225,18 +239,24 @@ class DynamicEnOceanBinarySensor(DynamicEnoceanEntity, BinarySensorEntity):
             # Packet should already be parsed by dongle callback
             if not packet.parsed or not self._data_field:
                 return
+            if self._data_field not in packet.parsed:
+                return
+
+            if self._rorg == PUREVENT_RORG:
+                state = binary_state(packet.parsed, self._data_field)
+                if state is not None:
+                    self._attr_is_on = state
+                    self.schedule_update_ha_state()
+                return
+
             value = self._get_parsed_value(packet, self._data_field)
-
-            if value is not None:
-                # Convert to boolean
-                try:
-                    self._attr_is_on = bool(value)
-                except (TypeError, ValueError):
-                    self._attr_is_on = bool(int(value))
-            else:
-                self._attr_is_on = False
-
-                self.schedule_update_ha_state()
+            if value is None:
+                return
+            try:
+                self._attr_is_on = bool(int(value))
+            except (TypeError, ValueError):
+                self._attr_is_on = bool(value)
+            self.schedule_update_ha_state()
         except (ValueError, TypeError, KeyError, OSError, struct.error) as err:
             LOGGER.error(
                 "Error parsing dynamic binary sensor packet for %s: %s",

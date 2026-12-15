@@ -46,10 +46,12 @@ from .entity import (
 )
 from .types import EEPEntityDef
 from .purevent import (
+    BYPASS_HYDROR_FIELDS,
     PROBE_POSITIONS,
     PUREVENT_RORG,
     RADIO_DIAGNOSTICS,
     TELEMETRY_FIELDS,
+    is_bypass_hydror_packet,
     is_telemetry_packet,
     msc_command,
     probe_measurement,
@@ -523,6 +525,16 @@ class DynamicEnOceanSensor(DynamicEnoceanEntity, EnOceanSensor):
                     and field in packet.parsed
                     and (self._rorg_func, self._rorg_type) == (1, 0)
                     and is_telemetry_packet(packet.data)
+                    and raw_field(packet.parsed, field) is None
+                ):
+                    self._attr_native_value = None
+                    self.schedule_update_ha_state()
+                    return
+                if (
+                    field in BYPASS_HYDROR_FIELDS
+                    and field in packet.parsed
+                    and (self._rorg_func, self._rorg_type) == (1, 0)
+                    and is_bypass_hydror_packet(packet.data)
                     and raw_field(packet.parsed, field) is None
                 ):
                     self._attr_native_value = None

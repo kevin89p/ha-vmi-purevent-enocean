@@ -4,7 +4,7 @@ Une intégration Home Assistant locale dédiée à la **VMI Purevent de Ventilai
 
 ![Maquette du tableau de bord Purevent, données fictives](docs/assets/dashboard-preview.svg)
 
-**Version `0.2.0`.** Nouvelle carte vectorielle « Filtre et entretien », suppression des avertissements de dépréciation Home Assistant 2027.x, cache-busting des cartes frontend et mise à jour directe du tableau de bord. [Matrice de validation](docs/validation.md)
+**Version `0.2.1`.** Correctifs post-audit (`binary_sensor`, trame `CMD=7`/`OUVHYDR`, détection USB FTDI, bouton `REFRESH_DATA`, traductions) sur la base de la refonte `0.2.0` (« Filtre et entretien », compatibilité HA 2027.x, cache-busting). [Matrice de validation](docs/validation.md)
 
 ## Ce que contient le dépôt
 

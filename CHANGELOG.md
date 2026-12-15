@@ -1,5 +1,14 @@
 # Historique
 
+## 0.2.1 — 2026-12-15
+
+- **Correction `binary_sensor` Purevent** : correction de l’indentation de `schedule_update_ha_state()` et suppression de la remise à `False` sur les trames partielles ne contenant pas le champ (les capteurs binaires comme `HydroR` ne sont plus écrasés à `off` par les autres commandes MSC) + restauration d’état au redémarrage.
+- **Télémétrie partielle sur `CMD=7` (`OUVHYDR`)** : une valeur `OUVHYDR` hors plage (ex. `220` observée sur matériel) met uniquement ce capteur à inconnu sans rejeter la trame complète ni incrémenter le compteur d’erreurs du dongle ; ajout de l’unité `%`, `state_class: measurement` et `suggested_display_precision: 0` sur `OUVHYDR`.
+- **Détection USB TCM310 et fermeture propre du port série** : `detect()` repère désormais les dongles FTDI (`/dev/serial/by-id/*FTDI*` et `/dev/serial/by-id/*`) et `validate_path()` referme immédiatement le port ouvert (`with serial.Serial(...)`).
+- **Fiabilité des commandes et restauration d’état** : exécution hors boucle asyncio et attributs `_rorg`/`_rorg_func`/`_rorg_type` corrigés sur `CommandTemplateButton` (`REFRESH_DATA`), garde lecture seule sur `POSBY1..3`, vérification de la disponibilité du dongle et conversion entière MSC dans `number.py`, restauration d’état sur `select` et `number`.
+- **Extraction EEP `<scale>` & traductions** : correction de `locals()[val_var]` inopérant dans `eep_devices.py`, remplacement des macros `[%key:component::...]` non résolues dans `strings.json` et `translations/fr.json`.
+- **CI et documentation** : ajout des contrôles `hassfest` et `hacs/action` dans GitHub Actions, nouveaux tests de régression et mise à jour de la procédure de migration Marketplace HA 2026.11+.
+
 ## 0.2.0 — 2026-12-14
 
 - **Refonte visuelle « Filtre et entretien »** : la carte `purevent-filter-autonomy` utilise désormais une jauge SVG vectorielle anti-aliasée avec code couleur dynamique (vert / ambre / rouge), pastille d’état (« Bon état », « À prévoir », « À remplacer bientôt »), date estimée de renouvellement, semaines depuis entretien, taux d’encrassement et ouverture `more-info` au clic.

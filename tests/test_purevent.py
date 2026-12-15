@@ -1055,6 +1055,9 @@ class MappingTests(unittest.TestCase):
         self.assertEqual(entities["DEBAS"]["config"]["unit"], "m³/h")
         self.assertEqual(entities["IEFIL"]["config"]["suggested_display_precision"], 0)
         self.assertEqual(entities["DFONC"]["config"]["suggested_display_precision"], 0)
+        self.assertEqual(entities["OUVHYDR"]["config"]["unit"], "%")
+        self.assertEqual(entities["OUVHYDR"]["config"]["state_class"], "measurement")
+        self.assertEqual(entities["OUVHYDR"]["config"]["suggested_display_precision"], 0)
         self.assertIn(0, mapping[pv.PUREVENT_RORG])
         assistant = {e["name"]: e for e in mapping[pv.PUREVENT_RORG][0][0]["entities"]}
         self.assertEqual(assistant["Batt"]["config"]["suggested_display_precision"], 0)
@@ -1081,6 +1084,165 @@ class MappingTests(unittest.TestCase):
         legacy_device = SimpleNamespace(config_entries={"entry-1"})
         self.assertTrue(belongs(legacy_device, "entry-1"))
         self.assertFalse(belongs(legacy_device, "entry-2"))
+
+
+class AuditRegressionTests(unittest.IsolatedAsyncioTestCase):
+    def test_binary_sensor_updates_on_present_field_and_keeps_state_on_partial_packets(self):
+        update = load_handler("binary_sensor.py", "value_changed", "DynamicEnOceanBinarySensor", LOGGER=Mock(), struct=SimpleNamespace(error=Exception))
+        sensor = SimpleNamespace(
+            _rorg=pv.PUREVENT_RORG, _data_field="HYDROR", _attr_is_on=None,
+            _attr_name="HydroR", schedule_update_ha_state=Mock(),
+        )
+        # Valid CMD=4 reporting HydroR active
+        update(sensor, SimpleNamespace(parsed={"HYDROR": {"raw_value": 1, "value": "Present"}}))
+        self.assertTrue(sensor._attr_is_on)
+        self.assertEqual(sensor.schedule_update_ha_state.call_count, 1)
+
+        # Partial packet (e.g. CMD=2) without HYDROR must NOT overwrite state to False
+        update(sensor, SimpleNamespace(parsed={"TEMPEXT": {"raw_value": 13}}))
+        self.assertTrue(sensor._attr_is_on)
+        self.assertEqual(sensor.schedule_update_ha_state.call_count, 1)
+
+        # Invalid enum must NOT overwrite state
+        update(sensor, SimpleNamespace(parsed={"HYDROR": {"raw_value": 255, "invalid_enum": True}}))
+        self.assertTrue(sensor._attr_is_on)
+        self.assertEqual(sensor.schedule_update_ha_state.call_count, 1)
+
+        # Valid 0 transitions cleanly to False and notifies HA
+        update(sensor, SimpleNamespace(parsed={"HYDROR": {"raw_value": 0, "value": "Absent"}}))
+        self.assertFalse(sensor._attr_is_on)
+        self.assertEqual(sensor.schedule_update_ha_state.call_count, 2)
+
+    def test_cmd7_out_of_range_ouvhydr_preserves_bypass_fields_and_clears_ouvhydr(self):
+        # CMD=7 payload: D1 07 97 (cmd=7), OUVBY1=0, POSBY1=FF, OUVBY2=0, POSBY2=FF, OUVBY3=0, POSBY3=FF, OUVHYDR=DC (220)
+        packet = parse_msc("D1 07 97 00 FF 00 FF 00 FF DC")
+        self.assertTrue(packet.parsed["OUVHYDR"]["out_of_range"])
+
+        out_of_range = load_handler("dongle.py", "_has_out_of_range_fields", "EnOceanDongle")
+        dongle = SimpleNamespace(
+            _is_purevent_unit=Mock(return_value=True),
+            _is_purevent_probe_packet=Mock(return_value=False),
+        )
+        self.assertFalse(out_of_range(dongle, packet))
+
+        update = load_handler("sensor.py", "value_changed", "DynamicEnOceanSensor")
+        extract = load_handler("entity.py", "_get_parsed_value", "DynamicEnoceanEntity")
+        sensor = SimpleNamespace(
+            _rorg=pv.PUREVENT_RORG, _rorg_func=1, _rorg_type=0,
+            _data_field="OUVHYDR", _fields=None, _value_template=None,
+            _attr_native_value=94.0, schedule_update_ha_state=Mock(),
+        )
+        sensor._get_parsed_value = MethodType(extract, sensor)
+        update(sensor, packet)
+        self.assertIsNone(sensor._attr_native_value)
+        sensor.schedule_update_ha_state.assert_called_once()
+
+        valid_packet = parse_msc("D1 07 97 00 FF 00 FF 00 FF 5E")
+        update(sensor, valid_packet)
+        self.assertEqual(sensor._attr_native_value, 94.0)
+
+    async def test_command_template_button_runs_in_executor_with_private_eep_attrs(self):
+        press = load_handler("button.py", "async_press", "CommandTemplateButton", LOGGER=Mock())
+        send_message = Mock()
+        button = SimpleNamespace(
+            _command_template='{"MSC":"1","CMD":"0","COMMAND":"1"}',
+            _attr_name="REFRESH_DATA",
+            _rorg=pv.PUREVENT_RORG, _rorg_func=1, _rorg_type=0,
+            _send_message=send_message,
+            hass=SimpleNamespace(async_add_executor_job=AsyncMock()),
+        )
+        await press(button)
+        button.hass.async_add_executor_job.assert_awaited_once_with(
+            send_message, '{"MSC":"1","CMD":"0","COMMAND":"1"}', None, pv.PUREVENT_RORG, 1, 0,
+        )
+
+    async def test_bypass_position_select_is_read_only(self):
+        select_option = load_handler(
+            "select.py", "async_select_option", "DynamicEnOceanSelect",
+            HomeAssistantError=RuntimeError, ServiceValidationError=ValueError,
+            DATA_ENOCEAN="enocean", ENOCEAN_DONGLE="dongle",
+        )
+        for field in ("POSBY1", "POSBY2", "POSBY3"):
+            with self.subTest(field=field):
+                entity = SimpleNamespace(
+                    _is_purevent_boost=False, _attr_options=["Inactif", "Manuel"],
+                    _rorg=pv.PUREVENT_RORG, _rorg_func=1, _rorg_type=0,
+                    _data_field=field, _command_template=None,
+                )
+                with self.assertRaisesRegex(RuntimeError, "bypass est lue sur le caisson"):
+                    await select_option(entity, "Manuel")
+
+    async def test_purevent_number_coerces_integer_and_checks_dongle(self):
+        set_val = load_handler(
+            "number.py", "async_set_native_value", "DynamicEnOceanNumber",
+            HomeAssistantError=RuntimeError, DATA_ENOCEAN="enocean", ENOCEAN_DONGLE="dongle",
+        )
+        send_msg = Mock()
+        entity = SimpleNamespace(
+            _command_template='{"MSC":"1","CMD":"0","TEMPSOUF":{{value}},"COMMAND":"1","send":"clear"}',
+            _rorg=pv.PUREVENT_RORG, _rorg_func=1, _rorg_type=0,
+            dev_id=[4, 35, 28, 220], _data_field="TEMPMSOUFFL",
+            _send_message=send_msg, async_write_ha_state=Mock(),
+            hass=SimpleNamespace(data={"enocean": {}}, async_add_executor_job=AsyncMock()),
+        )
+        with self.assertRaisesRegex(RuntimeError, "indisponible"):
+            await set_val(entity, 32.0)
+
+        entity.hass.data["enocean"]["dongle"] = object()
+        await set_val(entity, 32.0)
+        args = entity.hass.async_add_executor_job.call_args.args
+        self.assertEqual(args[2]["value"], 32)
+        self.assertIs(type(args[2]["value"]), int)
+        self.assertEqual(entity._attr_native_value, 32)
+
+    def test_detect_finds_ftdi_without_duplicates_and_validate_path_closes_port(self):
+        fake_glob = Mock(side_effect=lambda pattern: {
+            "/dev/tty*FTOA2PV*": [],
+            "/dev/serial/by-id/*EnOcean*": [],
+            "/dev/serial/by-id/*FTDI*": ["/dev/serial/by-id/usb-FTDI_FT231X-port0"],
+            "/dev/serial/by-id/*": ["/dev/serial/by-id/usb-FTDI_FT231X-port0", "/dev/serial/by-id/usb-other"],
+        }[pattern])
+        detect_fn = load_function("dongle.py", "detect", glob=SimpleNamespace(glob=fake_glob))
+        self.assertEqual(
+            detect_fn(),
+            ["/dev/serial/by-id/usb-FTDI_FT231X-port0", "/dev/serial/by-id/usb-other"],
+        )
+
+        cm = Mock()
+        cm.__enter__ = Mock(return_value=cm)
+        cm.__exit__ = Mock(return_value=False)
+        serial_ctor = Mock(return_value=cm)
+        validate_fn = load_function(
+            "dongle.py", "validate_path",
+            serial=SimpleNamespace(Serial=serial_ctor, SerialException=OSError),
+            _LOGGER=Mock(),
+        )
+        self.assertTrue(validate_fn("/dev/ttyUSB0"))
+        cm.__enter__.assert_called_once()
+        cm.__exit__.assert_called_once()
+
+    def test_extract_eep_fields_honors_scale_bounds(self):
+        from bs4 import BeautifulSoup
+        xml = """<profile><data command="7">
+            <value shortcut="OUVHYDR" description="Ouverture vanne HydroR" unit="%">
+                <range><min>0</min><max>255</max></range>
+                <scale><min>10</min><max>90</max></scale>
+                <offset>64</offset><size>8</size>
+            </value>
+        </data></profile>"""
+        profile = BeautifulSoup(xml, "xml").find("profile")
+        extract = load_function(
+            "eep_devices.py", "_extract_eep_fields",
+            contextlib=SimpleNamespace(suppress=suppress),
+            EEPEntityDef=lambda **kw: SimpleNamespace(**kw),
+            _normalize_unit=lambda u: u,
+            _classify_entity_type=lambda *a: "sensor",
+            _auto_detect_entity_properties=lambda e: None,
+        )
+        fields = extract(profile, pv.PUREVENT_RORG, 1, 0)
+        self.assertEqual(len(fields), 1)
+        self.assertEqual(fields[0].min_value, 10.0)
+        self.assertEqual(fields[0].max_value, 90.0)
 
     def test_actual_inference_does_not_expose_measured_watts(self):
         infer = load_function("eep_devices.py", "_auto_detect_entity_properties", SensorStateClass=SimpleNamespace(MEASUREMENT="measurement"))

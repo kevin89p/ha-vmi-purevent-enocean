@@ -21,6 +21,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import DATA_ENOCEAN, ENOCEAN_DONGLE, LOGGER
 from .entity import DynamicEnoceanEntity, EnOceanEntity, async_create_entities_from_eep
@@ -29,6 +30,7 @@ from .purevent import (
     BOOST_COMMANDS,
     BOOST_LABELS,
     BOOST_REPLY_WINDOW,
+    BYPASS_POSITIONS,
     PROBE_POSITIONS,
     PUREVENT_RORG,
     VENTILATION_MODES,
@@ -149,7 +151,7 @@ class EnOceanSelect(EnOceanEntity, SelectEntity):
                 )
 
 
-class DynamicEnOceanSelect(DynamicEnoceanEntity, EnOceanSelect):
+class DynamicEnOceanSelect(DynamicEnoceanEntity, EnOceanSelect, RestoreEntity):
     """Generic dynamic select that parses EEP enums using Parser.
 
     This select can be configured per-instance with explicit EEP
@@ -216,9 +218,19 @@ class DynamicEnOceanSelect(DynamicEnoceanEntity, EnOceanSelect):
         )
 
     async def async_added_to_hass(self) -> None:
-        """Refresh the displayed countdown between radio reports."""
+        """Restore the last option on startup and refresh Boost countdown."""
         await super().async_added_to_hass()
+        if (
+            self._current_option is None
+            and (last_state := await self.async_get_last_state()) is not None
+        ):
+            if last_state.state in self._attr_options:
+                self._current_option = last_state.state
+            elif self._is_purevent_boost and last_state.state == BOOST_ACTIVE_UNKNOWN:
+                self._attr_options = [*BOOST_COMMANDS, BOOST_ACTIVE_UNKNOWN]
+                self._current_option = BOOST_ACTIVE_UNKNOWN
         if self._is_purevent_boost:
+            self._set_boost_remaining(monotonic())
             self.async_on_remove(async_track_time_interval(
                 self.hass, self._async_tick_boost, timedelta(seconds=5),
             ))
@@ -280,8 +292,14 @@ class DynamicEnOceanSelect(DynamicEnoceanEntity, EnOceanSelect):
                 return
             if self._data_field in PROBE_POSITIONS.values():
                 raise HomeAssistantError("La position d’une sonde est lue sur le caisson.")
+            if self._data_field in BYPASS_POSITIONS:
+                raise HomeAssistantError("La position d’un bypass est lue sur le caisson.")
 
         if self._command_template:
+            if self._rorg == PUREVENT_RORG:
+                dongle = self.hass.data.get(DATA_ENOCEAN, {}).get(ENOCEAN_DONGLE)
+                if dongle is None:
+                    raise HomeAssistantError("La clé EnOcean est indisponible.")
             # Find the actual raw value for the selected option using enum_items
             option_value = None
             if self._enum_items:

@@ -9,6 +9,7 @@ from enocean.protocol.eep_metadata import get_field_value_with_enum
 from homeassistant.components.number import RestoreNumber
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -19,6 +20,7 @@ from .entity import (
     async_create_entities_from_eep,
     format_device_id_hex,
 )
+from .purevent import PUREVENT_RORG
 from .types import EEPEntityDef
 
 
@@ -96,6 +98,16 @@ class EnOceanNumber(RestoreNumber, EnOceanEntity):
         if max_value is not None:
             self._attr_native_max_value = max_value
         self._attr_native_unit_of_measurement = unit
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the last known numeric value on startup."""
+        await super().async_added_to_hass()
+        if (
+            self._attr_native_value is None
+            and (last_data := await self.async_get_last_number_data()) is not None
+            and last_data.native_value is not None
+        ):
+            self._attr_native_value = last_data.native_value
 
     def value_changed(self, packet) -> None:  # optional: allow subclass override
         """Hook for subclasses to process incoming packets."""
@@ -190,12 +202,19 @@ class DynamicEnOceanNumber(DynamicEnoceanEntity, EnOceanNumber):
     async def async_set_native_value(self, value: float) -> None:
         """Set new value and send command to device if template available."""
         if self._command_template:
+            payload_value: int | float = value
+            if self._rorg == PUREVENT_RORG:
+                dongle = self.hass.data.get(DATA_ENOCEAN, {}).get(ENOCEAN_DONGLE)
+                if dongle is None:
+                    raise HomeAssistantError("La clé EnOcean est indisponible.")
+                payload_value = int(round(value))
+
             # Send command using the template
             await self.hass.async_add_executor_job(
                 self._send_message,
                 self._command_template,
                 {
-                    "value": value,
+                    "value": payload_value,
                     "device_id": self.dev_id,
                     "data_field": self._data_field,
                 },
@@ -205,7 +224,7 @@ class DynamicEnOceanNumber(DynamicEnoceanEntity, EnOceanNumber):
             )
 
             # Update local state
-            self._attr_native_value = value
+            self._attr_native_value = payload_value
             self.async_write_ha_state()
         else:
             # Provide richer context to help debug why sending is skipped
