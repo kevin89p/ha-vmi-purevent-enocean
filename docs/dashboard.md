@@ -15,7 +15,7 @@
 
 Le tableau utilise les entités du registre, y compris celles renommées avant sa création. Les commutateurs de surventilation et de débit fixe deviennent des commandes lorsque l’option radio expérimentale est activée au moment de la création. Les graphiques utilisent l’historique de Home Assistant. Conservez au moins sept jours dans Recorder pour couvrir la vue de chauffe.
 
-La carte **Mode de ventilation** propose **Eco**, **Std** et **Confort**, correspondant aux débits 1, 2 et 3 de VMI+. La carte **Vacances** permet de choisir une durée en jours ou de désactiver le mode.
+La carte **Mode de ventilation** propose **Eco**, **Std** et **Confort**, correspondant aux débits 1, 2 et 3 de VMI+. La carte **Vacances** permet de choisir une durée en jours (2 à 200 jours) ou de désactiver le mode ; comme le caisson ne renvoie par radio qu’un état actif/inactif, Home Assistant affiche et décompte localement le nombre de jours restants (`vacation_remaining`, conservé au redémarrage via `vacation_end`) tant que le mode Vacances reste actif.
 
 La carte **Boost** propose 15 min, 30 min, 1 heure, 2 heures et 3 h 20 min. Chaque durée est envoyée au caisson en une seule commande. Sélectionnez **Inactif** pour arrêter le Boost.
 

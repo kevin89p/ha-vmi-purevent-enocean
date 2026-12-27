@@ -1,5 +1,10 @@
 # Historique
 
+## 0.3.1 — 2026-12-27
+
+- **Décompte des jours restants du mode Vacances** : le caisson Purevent ne renvoie qu’un bit actif/inactif (`VAC`) par radio sans le nombre de jours restants. Sur le même principe que **Boost**, le sélecteur **Vacances** suit désormais localement l’échéance demandée (`vacation_remaining`, `vacation_days_remaining`, `vacation_end`), la restaure automatiquement après redémarrage de Home Assistant, n’envoie que l’octet `VACS` (`send_purevent_vacation`) et n’affiche « Actif (temps restant inconnu) » que lorsque le mode est actif.
+- **Tableau de bord** : la carte **Vacances** affiche désormais `state_content: vacation_remaining` (ex. `Temps restant · 5 jours`).
+
 ## 0.3.0 — 2026-12-15
 
 - **Capteurs natifs filtre & défaut caisson** : ajout automatique sur le caisson Purevent de **Filtre restant (%)** (`100 - IEFIL`), **Autonomie filtre (j)** (recalculé à chaud selon le cycle configuré dans **Options → Cycle de renouvellement du filtre**, sans `state_class` long terme car calculé sur le temps) et du capteur binaire diagnostic **Défaut caisson** (`CERR1` / `CERR2 != 255`, attribut `codes_erreur`).

@@ -4,7 +4,7 @@ Une intégration Home Assistant locale dédiée à la **VMI Purevent de Ventilai
 
 ![Maquette de la vue Pilotage du tableau de bord Purevent, données fictives](docs/assets/dashboard-preview.svg)
 
-**Version `0.3.0`.** Capteurs natifs **Filtre restant (%)**, **Autonomie filtre (j)** et **Défaut caisson**, reconfiguration USB sans ré-appairage (`ReconfigureFlow`), alerte conditionnelle `CERR1`/`CERR2` dans la vue **Entretien**, préservation du thème/fond lors de la mise à jour du tableau de bord, allègement du code hérité et contrôle `ruff` en CI. [Historique complet](CHANGELOG.md) · [Matrice de validation](docs/validation.md)
+**Version `0.3.1`.** Décompte des jours restants du mode **Vacances** (persisté au redémarrage), capteurs natifs **Filtre restant (%)**, **Autonomie filtre (j)** et **Défaut caisson**, reconfiguration USB (`ReconfigureFlow`), alerte conditionnelle `CERR1`/`CERR2` dans la vue **Entretien**, préservation du thème/fond lors de la mise à jour du tableau de bord et contrôle `ruff` en CI. [Historique complet](CHANGELOG.md) · [Matrice de validation](docs/validation.md)
 
 ## Ce que contient le dépôt
 

@@ -35,6 +35,7 @@ from .purevent import (
     PROBE_FIELDS,
     PUREVENT_RORG,
     TELEMETRY_FIELDS,
+    VACATION_DAYS,
     PureventControls,
     PureventReadTimeout,
     is_bypass_hydror_packet,
@@ -667,6 +668,14 @@ class EnOceanDongle:
         if not self._is_purevent_unit(device_id):
             raise HomeAssistantError("Le caisson Purevent est indisponible.")
         self._send_purevent_request(device_id, BOOST=minutes)
+
+    def send_purevent_vacation(self, device_id: list[int], days: int) -> None:
+        """Send a Vacation duration or stop request using only the VACS byte."""
+        if type(days) is not int or (days != 0 and days not in VACATION_DAYS):
+            raise HomeAssistantError("Choisis une durée de vacances entre 2 et 200 jours, ou Inactif.")
+        if not self._is_purevent_unit(device_id):
+            raise HomeAssistantError("Le caisson Purevent est indisponible.")
+        self._send_purevent_request(device_id, VACS=days)
 
     async def async_set_purevent_mode(self, device_id: list[int], mode: int) -> None:
         """Set the mode and request confirmation without writing other settings."""

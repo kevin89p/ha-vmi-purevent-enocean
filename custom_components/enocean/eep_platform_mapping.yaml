@@ -32,8 +32,6 @@
         name: BOOS
       - component: select
         name: VAC
-        config:
-          command_template: '{"MSC":"1","CMD":"0","VACS":{{value}}, "COMMAND":"1","send":"clear"}'
       - component: sensor
         name: ETATS
       - component: sensor

@@ -6,6 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 import asyncio
 from collections.abc import Callable, Mapping
+from datetime import datetime
 from math import ceil
 from time import monotonic
 
@@ -53,6 +54,14 @@ BOOST_COMMANDS = {
     **{label: minutes for minutes, label in BOOST_LABELS.items()},
     **BOOST_PRESETS,
 }
+VACATION_DAYS = range(2, 201)
+VACATION_REPLY_WINDOW = 5
+VACATION_ACTIVE_UNKNOWN = "Actif (temps restant inconnu)"
+VACATION_LABELS = {
+    0: "Inactif",
+    **{day: f"Durée restantes {day}j" for day in VACATION_DAYS},
+}
+VACATION_COMMANDS = {label: days for days, label in VACATION_LABELS.items()}
 
 
 def raw_field(parsed: Mapping, field: str):
@@ -109,6 +118,50 @@ def boost_remaining_text(option: str | None, deadline: float | None, now: float)
             return option
     hours, minutes = divmod(minutes, 60)
     return f"Temps restant · {hours} h {minutes:02d} min"
+
+
+def vacation_option(parsed: Mapping) -> str | None:
+    """Decode a confirmed Vacation state (1-bit active flag or numeric days)."""
+    value = raw_field(parsed, "VAC")
+    if type(value) is not int:
+        return None
+    if value in (1, 255):
+        return VACATION_ACTIVE_UNKNOWN
+    return VACATION_LABELS.get(value)
+
+
+def vacation_days_remaining(
+    option: str | None, end_at: datetime | None, now: datetime
+) -> int | None:
+    """Return estimated remaining vacation days, or None when inactive/unknown."""
+    if option is None or option == VACATION_LABELS[0]:
+        return None
+    if option == VACATION_ACTIVE_UNKNOWN:
+        if end_at is None:
+            return None
+        delta = (end_at - now).total_seconds()
+        return max(0, ceil(delta / 86400))
+    days = VACATION_COMMANDS.get(option, 0)
+    return days if days > 0 else None
+
+
+def vacation_remaining_text(
+    option: str | None, end_at: datetime | None, now: datetime
+) -> str:
+    """Format reported vacation days, or count down the last request while active."""
+    if option is None:
+        return "Inconnu"
+    if option == VACATION_ACTIVE_UNKNOWN and end_at is not None:
+        days = vacation_days_remaining(option, end_at, now)
+        if days == 0:
+            return "Temps restant · 0 j · caisson encore en Vacances"
+        unit = "jours" if days and days > 1 else "jour"
+        return f"Temps restant · {days} {unit}"
+    days = VACATION_COMMANDS.get(option, 0)
+    if not days:
+        return option
+    unit = "jours" if days > 1 else "jour"
+    return f"Temps restant · {days} {unit}"
 
 
 def msc_command(data) -> int | None:

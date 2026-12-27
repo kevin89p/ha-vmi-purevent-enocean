@@ -5,7 +5,7 @@ import logging
 from homeassistant.const import Platform
 
 DOMAIN = "enocean"
-INTEGRATION_VERSION = "0.3.0"
+INTEGRATION_VERSION = "0.3.1"
 DATA_ENOCEAN = "enocean"
 DATA_PUREVENT_DIAGNOSTICS = "purevent_diagnostics"
 ENOCEAN_DONGLE = "dongle"

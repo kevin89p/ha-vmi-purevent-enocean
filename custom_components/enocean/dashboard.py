@@ -41,7 +41,7 @@ def build_dashboard(
                 "condition": "state", "entity": entity,
                 "state_not": ["unknown", "unavailable"],
             }]
-        if command in {"select", "mode", "boost", "number", "toggle"}:
+        if command in {"select", "mode", "boost", "vacation", "number", "toggle"}:
             feature = {
                 "select": {"type": "select-options"},
                 "mode": {
@@ -49,6 +49,7 @@ def build_dashboard(
                     "options": list(VENTILATION_MODES[1:]),
                 },
                 "boost": {"type": "select-options", "options": list(BOOST_PRESETS)},
+                "vacation": {"type": "select-options"},
                 "number": {"type": "numeric-input", "style": "buttons"},
                 "toggle": {"type": "toggle"},
             }[command]
@@ -56,6 +57,8 @@ def build_dashboard(
             card["grid_options"]["rows"] = 2
         if command == "boost":
             card["state_content"] = "boost_remaining"
+        if command == "vacation":
+            card["state_content"] = "vacation_remaining"
         if command == "refresh":
             action = {
                 "action": "perform-action",
@@ -105,7 +108,7 @@ def build_dashboard(
         label("Ventilation", "Ventilation"), "mdi:fan", "#7789ee",
         tile("mf", label("Mode de ventilation", "Ventilation mode"), "mdi:fan", "blue", columns=12, command="mode"),
         tile("boos", "Boost", "mdi:fan-plus", "deep-purple", columns=12, command="boost"),
-        tile("vac", label("Vacances", "Holiday"), "mdi:palm-tree", "deep-purple", columns=12, command="select"),
+        tile("vac", label("Vacances", "Holiday"), "mdi:palm-tree", "deep-purple", columns=12, command="vacation"),
         tile("surv", label("Surventilation", "Overventilation"), "mdi:fan-chevron-up", "cyan", command=function_command),
         tile("debf", label("Débit fixe", "Fixed airflow"), "mdi:knob", "cyan", command=function_command),
     )

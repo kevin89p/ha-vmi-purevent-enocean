@@ -9,7 +9,7 @@ Modified for HA-VMI_Purevent_EnOcean. See docs/provenance.md.
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from time import monotonic
 from typing import Any
 
@@ -33,10 +33,17 @@ from .purevent import (
     BYPASS_POSITIONS,
     PROBE_POSITIONS,
     PUREVENT_RORG,
+    VACATION_ACTIVE_UNKNOWN,
+    VACATION_COMMANDS,
+    VACATION_LABELS,
+    VACATION_REPLY_WINDOW,
     VENTILATION_MODES,
     boost_option,
     boost_remaining_text,
     raw_field,
+    vacation_days_remaining,
+    vacation_option,
+    vacation_remaining_text,
     ventilation_mode,
 )
 from .types import EEPEntityDef
@@ -201,6 +208,15 @@ class DynamicEnOceanSelect(DynamicEnoceanEntity, EnOceanSelect, RestoreEntity):
             self._boost_deadline: float | None = None
             self._boost_pending_until = 0.0
             self._attr_extra_state_attributes = {"boost_remaining": "Inconnu"}
+        elif self._is_purevent_vacation:
+            self._attr_options = list(VACATION_COMMANDS)
+            self._vacation_end: datetime | None = None
+            self._vacation_pending_until = 0.0
+            self._attr_extra_state_attributes = {
+                "vacation_remaining": "Inconnu",
+                "vacation_end": None,
+                "vacation_days_remaining": None,
+            }
 
         # Store command template for sending selected option when available
         # Also store enum_items for value lookup
@@ -217,8 +233,14 @@ class DynamicEnOceanSelect(DynamicEnoceanEntity, EnOceanSelect, RestoreEntity):
             PUREVENT_RORG, 1, 0, "BOOS",
         )
 
+    @property
+    def _is_purevent_vacation(self) -> bool:
+        return (self._rorg, self._rorg_func, self._rorg_type, self._data_field) == (
+            PUREVENT_RORG, 1, 0, "VAC",
+        )
+
     async def async_added_to_hass(self) -> None:
-        """Restore the last option on startup and refresh Boost countdown."""
+        """Restore the last option on startup and refresh Boost/Vacation countdowns."""
         await super().async_added_to_hass()
         if (
             self._current_option is None
@@ -229,10 +251,31 @@ class DynamicEnOceanSelect(DynamicEnoceanEntity, EnOceanSelect, RestoreEntity):
             elif self._is_purevent_boost and last_state.state == BOOST_ACTIVE_UNKNOWN:
                 self._attr_options = [*BOOST_COMMANDS, BOOST_ACTIVE_UNKNOWN]
                 self._current_option = BOOST_ACTIVE_UNKNOWN
+            elif self._is_purevent_vacation and last_state.state == VACATION_ACTIVE_UNKNOWN:
+                self._attr_options = [*VACATION_COMMANDS, VACATION_ACTIVE_UNKNOWN]
+                self._current_option = VACATION_ACTIVE_UNKNOWN
+            if self._is_purevent_vacation and self._current_option not in (None, VACATION_LABELS[0]):
+                saved_end = (last_state.attributes or {}).get("vacation_end")
+                if isinstance(saved_end, str):
+                    try:
+                        parsed_end = datetime.fromisoformat(saved_end)
+                    except ValueError:
+                        parsed_end = None
+                    if parsed_end is not None:
+                        self._vacation_end = (
+                            parsed_end.replace(tzinfo=UTC)
+                            if parsed_end.tzinfo is None
+                            else parsed_end
+                        )
         if self._is_purevent_boost:
             self._set_boost_remaining(monotonic())
             self.async_on_remove(async_track_time_interval(
                 self.hass, self._async_tick_boost, timedelta(seconds=5),
+            ))
+        elif self._is_purevent_vacation:
+            self._set_vacation_remaining(monotonic(), datetime.now(UTC))
+            self.async_on_remove(async_track_time_interval(
+                self.hass, self._async_tick_vacation, timedelta(minutes=5),
             ))
 
     def _set_boost_remaining(self, now: float) -> bool:
@@ -247,6 +290,27 @@ class DynamicEnOceanSelect(DynamicEnoceanEntity, EnOceanSelect, RestoreEntity):
     @callback
     def _async_tick_boost(self, _now) -> None:
         if self._set_boost_remaining(monotonic()):
+            self.async_write_ha_state()
+
+    def _set_vacation_remaining(self, now_mono: float, now_utc: datetime) -> bool:
+        if self._current_option == VACATION_LABELS[0] and now_mono >= self._vacation_pending_until:
+            self._vacation_end = None
+        remaining = vacation_remaining_text(self._current_option, self._vacation_end, now_utc)
+        days_left = vacation_days_remaining(self._current_option, self._vacation_end, now_utc)
+        end_iso = self._vacation_end.isoformat() if self._vacation_end is not None else None
+        attrs = {
+            "vacation_remaining": remaining,
+            "vacation_end": end_iso,
+            "vacation_days_remaining": days_left,
+        }
+        if self._attr_extra_state_attributes == attrs:
+            return False
+        self._attr_extra_state_attributes = attrs
+        return True
+
+    @callback
+    def _async_tick_vacation(self, _now) -> None:
+        if self._set_vacation_remaining(monotonic(), datetime.now(UTC)):
             self.async_write_ha_state()
 
     async def async_select_option(self, option: str) -> None:
@@ -267,6 +331,28 @@ class DynamicEnOceanSelect(DynamicEnoceanEntity, EnOceanSelect, RestoreEntity):
                 self._boost_pending_until = now + BOOST_REPLY_WINDOW
                 if self._set_boost_remaining(now):
                     self.async_write_ha_state()
+            return
+
+        if getattr(self, "_is_purevent_vacation", False):
+            if option not in VACATION_COMMANDS:
+                raise ServiceValidationError(
+                    "Choisis une durée de vacances ou Inactif. La durée inconnue est un état reçu du caisson."
+                )
+            dongle = self.hass.data.get(DATA_ENOCEAN, {}).get(ENOCEAN_DONGLE)
+            if dongle is None:
+                raise HomeAssistantError("La clé EnOcean est indisponible.")
+            days = VACATION_COMMANDS[option]
+            dongle.send_purevent_vacation(self.dev_id, days)
+            now_mono = monotonic()
+            now_utc = datetime.now(UTC)
+            if days:
+                self._vacation_end = now_utc + timedelta(days=days)
+                self._vacation_pending_until = now_mono + VACATION_REPLY_WINDOW
+            else:
+                self._vacation_end = None
+                self._vacation_pending_until = 0.0
+            if self._set_vacation_remaining(now_mono, now_utc):
+                self.async_write_ha_state()
             return
 
         if option not in self._attr_options:
@@ -354,6 +440,19 @@ class DynamicEnOceanSelect(DynamicEnoceanEntity, EnOceanSelect, RestoreEntity):
             if self._current_option == BOOST_ACTIVE_UNKNOWN:
                 self._attr_options.append(BOOST_ACTIVE_UNKNOWN)
             self._set_boost_remaining(monotonic())
+            self.schedule_update_ha_state()
+            return
+
+        if getattr(self, "_is_purevent_vacation", False):
+            if "VAC" not in parsed:
+                return
+            self._current_option = vacation_option(parsed)
+            if self._current_option not in (None, VACATION_LABELS[0]):
+                self._vacation_pending_until = 0.0
+            self._attr_options = list(VACATION_COMMANDS)
+            if self._current_option == VACATION_ACTIVE_UNKNOWN:
+                self._attr_options.append(VACATION_ACTIVE_UNKNOWN)
+            self._set_vacation_remaining(monotonic(), datetime.now(UTC))
             self.schedule_update_ha_state()
             return
 

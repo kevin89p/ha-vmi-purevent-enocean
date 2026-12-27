@@ -1439,6 +1439,140 @@ class V030Tests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(saved_data["device_profiles"], entry.data["device_profiles"])
 
 
+class VacationTests(unittest.IsolatedAsyncioTestCase):
+    def test_vacation_option_and_remaining_days_formatting(self):
+        from datetime import UTC, datetime, timedelta
+
+        self.assertEqual(pv.vacation_option({"VAC": {"raw_value": 0}}), "Inactif")
+        self.assertEqual(pv.vacation_option({"VAC": {"raw_value": 1}}), pv.VACATION_ACTIVE_UNKNOWN)
+        self.assertEqual(pv.vacation_option({"VAC": {"raw_value": 5}}), "Durée restantes 5j")
+        self.assertIsNone(pv.vacation_option({}))
+
+        start = datetime(2026, 12, 27, 20, 0, tzinfo=UTC)
+        end = start + timedelta(days=5)
+        self.assertEqual(
+            pv.vacation_remaining_text(pv.VACATION_ACTIVE_UNKNOWN, end, start),
+            "Temps restant · 5 jours",
+        )
+        self.assertEqual(
+            pv.vacation_days_remaining(pv.VACATION_ACTIVE_UNKNOWN, end, start + timedelta(days=3, hours=12)),
+            2,
+        )
+        self.assertEqual(
+            pv.vacation_remaining_text(pv.VACATION_ACTIVE_UNKNOWN, end, start + timedelta(days=4, hours=6)),
+            "Temps restant · 1 jour",
+        )
+        self.assertEqual(
+            pv.vacation_remaining_text(pv.VACATION_ACTIVE_UNKNOWN, end, start + timedelta(days=5, minutes=1)),
+            "Temps restant · 0 j · caisson encore en Vacances",
+        )
+        self.assertEqual(
+            pv.vacation_remaining_text(pv.VACATION_ACTIVE_UNKNOWN, None, start),
+            pv.VACATION_ACTIVE_UNKNOWN,
+        )
+        self.assertEqual(pv.vacation_remaining_text("Inactif", None, start), "Inactif")
+
+    async def test_vacation_select_counts_down_and_resets_after_stop(self):
+        from datetime import UTC, datetime, timedelta
+
+        now_mono = [100.0]
+        now_utc = [datetime(2026, 12, 27, 20, 0, tzinfo=UTC)]
+        fake_dt = SimpleNamespace(now=lambda tz=None: now_utc[0], fromisoformat=datetime.fromisoformat)
+        select_option = load_handler(
+            "select.py", "async_select_option", "DynamicEnOceanSelect",
+            HomeAssistantError=RuntimeError, ServiceValidationError=ValueError,
+            DATA_ENOCEAN="enocean", ENOCEAN_DONGLE="dongle",
+            monotonic=lambda: now_mono[0], datetime=fake_dt, UTC=UTC, timedelta=timedelta,
+        )
+        value_changed = load_handler(
+            "select.py", "value_changed", "DynamicEnOceanSelect",
+            monotonic=lambda: now_mono[0], datetime=fake_dt, UTC=UTC,
+        )
+        set_remaining = load_handler(
+            "select.py", "_set_vacation_remaining", "DynamicEnOceanSelect",
+        )
+        dongle = SimpleNamespace(send_purevent_vacation=Mock())
+        entity = SimpleNamespace(
+            _is_purevent_boost=False, _is_purevent_vacation=True,
+            _data_field="VAC",
+            _attr_options=list(pv.VACATION_COMMANDS), _current_option="Inactif",
+            _vacation_end=None, _vacation_pending_until=0.0,
+            _attr_extra_state_attributes={
+                "vacation_remaining": "Inactif", "vacation_end": None, "vacation_days_remaining": None,
+            },
+            dev_id=[4, 35, 28, 220],
+            hass=SimpleNamespace(data={"enocean": {"dongle": dongle}}),
+            async_write_ha_state=Mock(), schedule_update_ha_state=Mock(),
+        )
+        entity._set_vacation_remaining = MethodType(set_remaining, entity)
+
+        with self.assertRaises(ValueError):
+            await select_option(entity, pv.VACATION_ACTIVE_UNKNOWN)
+
+        await select_option(entity, "Durée restantes 3j")
+        dongle.send_purevent_vacation.assert_called_once_with([4, 35, 28, 220], 3)
+        self.assertEqual(entity._current_option, "Inactif")
+        self.assertEqual(entity._vacation_end, now_utc[0] + timedelta(days=3))
+
+        # Caisson confirms VAC=1 (1-bit active flag)
+        value_changed(entity, SimpleNamespace(parsed={"VAC": {"raw_value": 1}}))
+        self.assertEqual(entity._current_option, pv.VACATION_ACTIVE_UNKNOWN)
+        self.assertIn(pv.VACATION_ACTIVE_UNKNOWN, entity._attr_options)
+        self.assertEqual(entity._attr_extra_state_attributes["vacation_remaining"], "Temps restant · 3 jours")
+        self.assertEqual(entity._attr_extra_state_attributes["vacation_days_remaining"], 3)
+        self.assertIsNotNone(entity._attr_extra_state_attributes["vacation_end"])
+
+        # Two days later: 1 day left
+        now_utc[0] = now_utc[0] + timedelta(days=2, hours=1)
+        self.assertTrue(entity._set_vacation_remaining(now_mono[0], now_utc[0]))
+        self.assertEqual(entity._attr_extra_state_attributes["vacation_remaining"], "Temps restant · 1 jour")
+        self.assertEqual(entity._attr_extra_state_attributes["vacation_days_remaining"], 1)
+
+        # Stopping vacation clears state once caisson reports VAC=0
+        await select_option(entity, "Inactif")
+        dongle.send_purevent_vacation.assert_called_with([4, 35, 28, 220], 0)
+        value_changed(entity, SimpleNamespace(parsed={"VAC": {"raw_value": 0}}))
+        self.assertEqual(entity._current_option, "Inactif")
+        self.assertNotIn(pv.VACATION_ACTIVE_UNKNOWN, entity._attr_options)
+        self.assertEqual(entity._attr_extra_state_attributes["vacation_remaining"], "Inactif")
+        self.assertIsNone(entity._attr_extra_state_attributes["vacation_end"])
+        self.assertIsNone(entity._attr_extra_state_attributes["vacation_days_remaining"])
+
+    def test_send_purevent_vacation_validates_days_and_sends_only_vacs(self):
+        send_vac = load_handler(
+            "dongle.py", "send_purevent_vacation", "EnOceanDongle",
+            HomeAssistantError=RuntimeError,
+        )
+        dongle = SimpleNamespace(
+            _is_purevent_unit=Mock(return_value=True),
+            _send_purevent_request=Mock(),
+        )
+        send_vac(dongle, [4, 35, 28, 220], 7)
+        dongle._send_purevent_request.assert_called_once_with([4, 35, 28, 220], VACS=7)
+        send_vac(dongle, [4, 35, 28, 220], 0)
+        dongle._send_purevent_request.assert_called_with([4, 35, 28, 220], VACS=0)
+        for bad in (1, 201, -1, True):
+            with self.assertRaises(RuntimeError):
+                send_vac(dongle, [4, 35, 28, 220], bad)
+
+    def test_dashboard_vacation_tile_uses_vacation_remaining_state_content(self):
+        build_dashboard = load_function(
+            "dashboard.py", "build_dashboard",
+            BOOST_PRESETS=pv.BOOST_PRESETS,
+            VENTILATION_MODES=pv.VENTILATION_MODES,
+            DASHBOARD_TITLE="VMI Purevent",
+        )
+        built = build_dashboard(
+            {"mf": "select.vmi_mf", "vac": "select.vmi_vac"},
+            {},
+            experimental=False,
+            french=True,
+        )
+        pilotage_cards = built["views"][0]["sections"][0]["cards"]
+        vac_card = next(c for c in pilotage_cards if c.get("entity") == "select.vmi_vac")
+        self.assertEqual(vac_card["state_content"], "vacation_remaining")
+
+
 class DashboardTests(unittest.TestCase):
     def test_id_validation(self):
         for value in ("AABBCCDD", "AA:BB:CC:DD", "aa_bb_cc_dd", "AA-BB-CC-DD"):
